@@ -66,7 +66,7 @@ The Marketplace and HACS install the bundle to `/local/community/mealie-atelier-
 
 ### 2. Connect Mealie
 
-You need a Mealie server that Home Assistant can reach: Mealie 3.x (tested with v3.29). Pick one connection:
+You need a Mealie server that Home Assistant can reach: Mealie 3.x (tested with v3.31). Pick one connection:
 
 | Connection                                                                                         | What you get                                                                                                                                  |
 | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
