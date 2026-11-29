@@ -332,6 +332,21 @@ function authPage(req, kind, seconds = 1) {
   const lang = text === AUTH_PAGE_TEXT.de ? "de" : "en";
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>body{font:16px system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem;color:#222}h1{font-size:1.4rem}</style></head><body><h1>${title}</h1><p>${body}</p>${link}</body></html>`;
 }
+/** The path of a request target. A target Node's parser lets through but URL rejects (`http://[`) is a 400. */
+function requestPath(target) {
+  try {
+    return new URL(target || "/", "http://localhost").pathname;
+  } catch {
+    throw bad("Invalid request target");
+  }
+}
+function decodeAssetSegment(segment) {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    throw bad("Invalid recipe asset path");
+  }
+}
 const wantsHtml = (req) => String(req.headers.accept || "").includes("text/html");
 function bad(text = "Invalid request", code = "invalid_request") {
   const error = new Error(text);
@@ -1560,8 +1575,8 @@ const server = createServer(async (req, res) => {
       );
     return;
   }
-  const pathname = new URL(req.url || "/", "http://localhost").pathname;
   try {
+    const pathname = requestPath(req.url);
     if (req.method === "POST" && pathname.startsWith("/api/recipe-image/")) {
       if (req.headers["x-atelier-request"] !== "1") {
         reply(res, 403, { error: "Missing CSRF protection header" });
@@ -1594,7 +1609,7 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && pathname.startsWith("/api/recipe-asset/")) {
       const match = pathname.match(/^\/api\/recipe-asset\/([^/]+)\/([^/]+)$/);
       if (!match) throw bad("Invalid recipe asset path");
-      await recipeAsset(req, res, decodeURIComponent(match[1]), decodeURIComponent(match[2]));
+      await recipeAsset(req, res, decodeAssetSegment(match[1]), decodeAssetSegment(match[2]));
       return;
     }
     if ((req.method === "GET" || req.method === "HEAD") && FILES[pathname]) {

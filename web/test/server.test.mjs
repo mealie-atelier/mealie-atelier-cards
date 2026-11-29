@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { connect } from "node:net";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -244,6 +245,25 @@ await test("private web companion responds to real-shaped Mealie calls", async (
       headers: head,
     });
     assert.equal(invalidAsset.status, 400);
+    for (const path of ["/api/recipe-asset/abc/%zz", "/api/recipe-asset/%E0%A4%A/x.png"]) {
+      const malformed = await fetch(url + path, { headers: head });
+      assert.equal(malformed.status, 400, path);
+      assert.equal((await malformed.json()).code, "invalid_request", path);
+    }
+    // A request target that Node's parser accepts but URL rejects must not take the process down.
+    const rawReply = await new Promise((resolve, reject) => {
+      const socket = connect(port, "127.0.0.1", () =>
+        socket.end(
+          `GET http://[ HTTP/1.1\r\nHost: x\r\nAuthorization: ${head.Authorization}\r\n\r\n`,
+        ),
+      );
+      let received = "";
+      socket.on("data", (chunk) => (received += chunk));
+      socket.on("close", () => resolve(received));
+      socket.on("error", reject);
+    });
+    assert.match(rawReply, /^HTTP\/1\.1 400 /);
+    assert.equal((await fetch(url + "/api/health", { headers: head })).status, 200);
     const image = await fetch(url + "/api/image/recipe-1", { headers: head });
     assert.equal(image.status, 200);
     assert.equal(image.headers.get("content-type"), "image/webp");
