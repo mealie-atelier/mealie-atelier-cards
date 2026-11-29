@@ -4,6 +4,8 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-11-29
+
 ### Security
 
 - Web app Docker image: Node 22.23.5 (was 22.23.4), the Node.js security release of 11 November 2026 ([advisory](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases)). The server speaks plain HTTP behind your proxy, so the TLS and HTTP/2 server issues do not apply, but it is an HTTPS client of Mealie, Bring!, USDA and the AI providers. Rebuild to pick it up: `git pull`, then `docker compose up -d --build` in `web/`.
@@ -763,7 +765,8 @@ These versions were never tagged or dated, so they are kept as plain headings be
 
 - Meal plan API parameters (`start_date`, `end_date`).
 
-[Unreleased]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.1...HEAD
+[Unreleased]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.2...HEAD
+[0.13.2]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.12.18...v0.13.0
 [0.12.18]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.12.17...v0.12.18
