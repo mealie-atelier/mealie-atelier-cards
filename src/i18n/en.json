@@ -925,7 +925,7 @@
   "errInvalidRequest": "That request was not valid. Check your input and try again.",
   "errMealieAuth": "Mealie refused the API token. Create a new token in Mealie and re-authenticate the integration.",
   "errMealieAuthWeb": "Mealie refused the API token. Check MEALIE_API_TOKEN in the web app server configuration.",
-  "errMealieForbidden": "Mealie does not allow this token to do that. Check the permissions of the Mealie user.",
+  "errMealieForbidden": "Mealie does not allow this for the account behind this token. New foods and units need the Mealie user permission “User can manage group data such as foods, units, tags, and categories”. Or add the entry in Mealie directly.",
   "errMealieError": "Mealie is unreachable or answered unexpectedly. Check that Mealie is running, then try again.",
   "errAiError": "The AI provider did not answer or sent an unusable answer. Check the API key and try again.",
   "errReadOnly": "This kitchen is in read-only mode, so nothing can be changed.",

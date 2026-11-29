@@ -491,12 +491,12 @@ test("Mealie failures in the editing commands carry a code and HTTP 502", async 
       [500, "mealie_error"],
       [422, "mealie_error"],
       [401, "mealie_auth"],
-      [403, "mealie_auth"],
+      [403, "mealie_forbidden"],
     ]) {
       state.recipeStatus = mealieStatus;
       for (const name of ["ingredients_get", "recipe_backups"]) {
         const result = await app.api(name, { slug: "gnocchi" });
-        assert.equal(result.status, 502, `${name} ${mealieStatus}`);
+        assert.equal(result.status, mealieStatus === 403 ? 403 : 502, `${name} ${mealieStatus}`);
         assert.equal(result.body.code, code, `${name} ${mealieStatus}`);
       }
     }

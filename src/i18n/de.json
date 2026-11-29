@@ -921,7 +921,7 @@
   "errInvalidRequest": "Die Anfrage war ungültig. Prüfe deine Eingabe und versuche es erneut.",
   "errMealieAuth": "Mealie hat das API-Token abgelehnt. Erstelle in Mealie ein neues Token und melde die Integration neu an.",
   "errMealieAuthWeb": "Mealie hat das API-Token abgelehnt. Prüfe MEALIE_API_TOKEN in der Serverkonfiguration der Web-App.",
-  "errMealieForbidden": "Mealie erlaubt diesem Token diese Aktion nicht. Prüfe die Rechte des Mealie-Benutzers.",
+  "errMealieForbidden": "Mealie erlaubt dem Konto hinter diesem Token das nicht. Für neue Lebensmittel und Einheiten braucht es in Mealie unter Benutzer die Berechtigung „Kann Gruppendaten, wie z. B. Lebensmittel, Einheiten, Schlagworte und Kategorien verwalten“. Alternativ legst du den Eintrag direkt in Mealie an.",
   "errMealieError": "Mealie ist nicht erreichbar oder hat unerwartet geantwortet. Prüfe, ob Mealie läuft. Versuche es dann gleich noch einmal.",
   "errAiError": "Der KI-Anbieter hat nicht geantwortet oder eine unbrauchbare Antwort geliefert. Prüfe den API-Schlüssel und versuche es erneut.",
   "errReadOnly": "Diese Küche ist schreibgeschützt, daher lässt sich nichts ändern.",

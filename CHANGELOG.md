@@ -10,6 +10,7 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ### Fixed
 
+- A Mealie 403 (default household users may not create foods or units in Mealie 3.30 and later) is no longer reported as a rejected API token. The card now says which Mealie permission is missing (error code `mealie_forbidden`), and the web app recipe editing answers 403 `mealie_forbidden` instead of 502 `mealie_auth`. A 401 still means the token was refused.
 - Web app: a signed-in request with a malformed request target (such as `GET http://[`) no longer crashes the server process, it is answered with 400. A malformed percent sequence in `/api/recipe-asset/` is a 400 too, not a "Could not reach Mealie" 502.
 - Touch screens: the Design Studio range options (theme and others) and the cook mode keep-awake row have 44 px tap targets.
 - Demo: the footer support link wraps on 320 px phones instead of running past its card.

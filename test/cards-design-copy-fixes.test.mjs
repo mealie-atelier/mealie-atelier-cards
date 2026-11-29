@@ -115,6 +115,22 @@ test("the mealie_auth text names the server token in the web app and the setting
   }
 });
 
+test("mealie_forbidden says the permission is missing, in both hosts, and never blames the token", () => {
+  for (const [language, web, expected] of [
+    ["de", true, /Kann Gruppendaten/],
+    ["en", true, /User can manage group data/],
+    ["de", false, /Kann Gruppendaten/],
+    ["en", false, /User can manage group data/],
+  ]) {
+    const card = makeCard(loadCards(), {
+      hass: { language, atelierOfflineHost: web, callWS: async () => ({}) },
+    });
+    const text = card._errorText({ code: "mealie_forbidden", message: "raw" });
+    assert.match(text, expected, `${language} web=${web}`);
+    assert.doesNotMatch(text, /abgelehnt|refused/);
+  }
+});
+
 test("the Mealie address errors name MEALIE_URL only in the web app", () => {
   for (const code of ["mealie_not_mealie", "mealie_not_found"])
     for (const [language, web, expected] of [
@@ -321,7 +337,10 @@ test("copy uses one spelling per concept in both locales", () => {
   assert.match(de.studioSwapQuark, /^Pflanzliche/);
   assert.match(de.studioSwapFlour, /^Anderes/);
   assert.match(en.uiPrintGuide, /new window/);
-  const serialComma = Object.entries(en).filter(([, v]) => /\w, [^,.]+, and \w/.test(v));
+  const serialComma = Object.entries(en).filter(
+    // errMealieForbidden quotes Mealie's own permission label, which has a serial comma.
+    ([k, v]) => k !== "errMealieForbidden" && /\w, [^,.]+, and \w/.test(v),
+  );
   assert.deepEqual(serialComma, [], "English lists use no serial comma");
   assert.match(en.editorOnlyTriggeredWhenYouTapTheCookingCockpitButton, /Cooking light/);
 });

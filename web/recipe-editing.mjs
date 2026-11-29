@@ -129,10 +129,10 @@ export function createRecipeEditing({
     try {
       return await mealieJson(...args);
     } catch (error) {
-      // A plain 403 from Mealie keeps the editing contract (mealie_auth, 502); a plain 404 stays an upstream status.
-      const plain = ["mealie_forbidden", "mealie_not_found"].includes(error?.atelierCode);
+      // A 403 from Mealie passes through as mealie_forbidden (the token is valid, the Mealie user lacks a permission); a plain 404 stays an upstream status.
+      const plain = error?.atelierCode === "mealie_not_found";
       if (error?.atelierCode && !plain) throw error;
-      const auth = error?.status === 401 || error?.status === 403;
+      const auth = error?.status === 401;
       throw Object.assign(
         editError(
           502,

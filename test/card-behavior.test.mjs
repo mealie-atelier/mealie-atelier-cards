@@ -345,6 +345,7 @@ test("_errorText maps every contract code to its err key and falls back to the m
     "not_configured",
     "invalid_request",
     "mealie_auth",
+    "mealie_forbidden",
     "mealie_error",
     "read_only",
     "unauthorized",
