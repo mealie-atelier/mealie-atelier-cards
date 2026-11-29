@@ -97,14 +97,17 @@ test("recipe search narrows the list and an empty search shows everything again"
   }
 });
 
-test("the shopping sync button explains that sync needs Home Assistant", async () => {
+test("the shopping sync button opens the Bring! connection wizard in the web app", async () => {
   const context = await openContext(state.browser, { locale: "en-US" });
   try {
     const page = await openApp(context, baseUrl);
     await page.locator('[data-action="nav"][data-value="shopping"]').first().click();
-    await page.locator('[data-action="sync-open"]').click();
+    await page.locator("button.sync-open").click();
     await page.locator("dialog, .modal").first().waitFor();
-    assert.match(await page.locator(".modal, dialog").first().innerText(), /Home Assistant/);
+    const text = await page.locator(".modal, dialog").first().innerText();
+    assert.match(text, /Connect to Bring!/);
+    assert.match(text, /Step 1 of 5: Sign in/);
+    assert.doesNotMatch(text, /Home Assistant/);
   } finally {
     await context.close();
   }

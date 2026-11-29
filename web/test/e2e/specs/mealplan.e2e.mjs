@@ -62,6 +62,10 @@ test("the week view moves forward and back and a planned dish opens", async () =
     const page = await openApp(context, baseUrl);
     await gotoView(page, "Wochenplan");
     const soup = page.locator(".day-meal", { hasText: "Tomatensuppe" });
+    // The seed already plans the soup in the current week, so go forward once before looking for the
+    // entry created above (nine days ahead); only then is "Today" enabled.
+    await sel(page, "week-next").click();
+    await settle(page);
     for (let weeks = 0; weeks < 3 && !(await soup.count()); weeks += 1) {
       await sel(page, "week-next").click();
       await settle(page);
@@ -136,7 +140,8 @@ test("a planned dish is removed through the plan dialog and disappears from Meal
     }
     await add.first().click();
     await settle(page);
-    await sel(page, "remove-meal").first().click();
+    // The week grid behind the dialog has remove buttons too, so scope to the dialog.
+    await page.locator('.modal [data-action="remove-meal"]').first().click();
     await eventually(async () => !(await mealPlans()).some((p) => p.id === entry.id), {
       label: "plan entry removed in Mealie",
     });

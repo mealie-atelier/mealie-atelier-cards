@@ -16,6 +16,13 @@ const modalText = (page) =>
       document.querySelector("mealie-atelier-card").shadowRoot.querySelector(".modal").innerText,
   );
 
+// The timer form is folded behind a toggle so the step text keeps priority; open it before using the form.
+async function openTimerForm(page) {
+  const toggle = sel(page, "timer-compose-toggle");
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  await sel(page, "timer-start").waitFor();
+}
+
 async function startCooking(page, recipe, viewLabel, tileHeading) {
   await gotoView(page, viewLabel);
   await page.locator("h1", { hasText: tileHeading }).waitFor();
@@ -63,13 +70,14 @@ test("a kitchen timer survives step changes, counts down, expires and can be rem
     const page = await openApp(context, baseUrl, { clock: true });
     await startCooking(page, "Tomatensuppe", "Rezepte", "Deine Rezeptsammlung");
     await page.getByText("Noch kein Timer läuft").waitFor();
+    await openTimerForm(page);
     await sel(page, "timer-preset").first().click();
     await sel(page, "timer-start").click();
     await page.getByText("1 aktiv").waitFor();
     await page.getByText("LÄUFT", { exact: true }).waitFor();
     await page.getByText("5 Minuten · Schritt 1").waitFor();
     // Without Home Assistant or Web Push the timer only runs in this browser, and the toast says so.
-    await page.locator(".toast", { hasText: "Hintergrundtimer" }).waitFor();
+    await page.locator(".toast", { hasText: "Der Timer läuft nur auf diesem Gerät" }).waitFor();
     await sel(page, "cook-next").click();
     await page.getByText("02 / 02").waitFor();
     await page.getByText("1 aktiv").waitFor();
@@ -93,6 +101,7 @@ test("a custom timer with its own minutes and label is created", async () => {
   try {
     const page = await openApp(context, baseUrl);
     await startCooking(page, "Haferflocken-Bowl", "Rezepte", "Deine Rezeptsammlung");
+    await openTimerForm(page);
     await page.locator('.modal input[type="number"]').fill("7");
     await page.locator('.modal input[type="text"]').fill("Brei rühren");
     assert.equal(await page.locator('.modal input[type="number"]').inputValue(), "7");
@@ -111,6 +120,7 @@ test("a running timer is still there after a page reload", async () => {
   try {
     const page = await openApp(context, baseUrl);
     await startCooking(page, "Tomatensuppe", "Rezepte", "Deine Rezeptsammlung");
+    await openTimerForm(page);
     await sel(page, "timer-preset").nth(1).click();
     await sel(page, "timer-start").click();
     await page.getByText("1 aktiv").waitFor();
@@ -133,6 +143,7 @@ test("cooking mode speaks English in an English browser", async () => {
     const page = await openApp(context, baseUrl);
     await startCooking(page, "Tomatensuppe", "Recipes", "Your recipe collection");
     await page.getByText("COOKING MODE").waitFor();
+    await openTimerForm(page);
     assert.match(await modalText(page), /Start timer/i);
     assert.equal((await sel(page, "cook-next").textContent()).trim(), "Next");
     await sel(page, "cook-next").click();

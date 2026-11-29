@@ -234,7 +234,11 @@ test("the preview shows the real Mealie items and the first batch arrives once",
         lines.some((line) => line.includes(wanted)),
         `${wanted} in the preview`,
       );
-    assert.ok(lines.some((line) => line.includes("2 × Mehl")));
+    // The preview shows the title with its quantity as a note next to it ("Mehl (2)").
+    assert.ok(
+      lines.some((line) => /Mehl.*\b2\b/.test(line)),
+      lines.join(" | "),
+    );
     // Nothing leaves Mealie before the confirmation.
     assert.deepEqual(open("Einkauf"), []);
     await release(page);
@@ -332,7 +336,7 @@ test("an unreachable Bring! is explained in German and the item arrives once it 
     const text = await card.innerText();
     assert.match(text, /nicht erreichbar/);
     assert.match(text, /Bring! ist gerade nicht erreichbar/);
-    assert.match(text, /1 Eintrag bleibt in Mealie offen/);
+    assert.match(text, /1 Artikel bleibt in Mealie offen/);
     assert.doesNotMatch(text, /gibt es nicht mehr/);
     assert.ok(!open("Einkauf").includes("Senf"));
     await control({ blocked: false });
@@ -420,7 +424,8 @@ test("disconnecting stops the sync, keeps the rules and leaves no secret behind"
     await page.locator(".bw-form").waitFor();
     await settle(page);
     await signIn(page, FAKE_PASSWORD);
-    await page.locator('[data-input="sync-bw-bring"]').first().waitFor();
+    // The saved rules come back without walking the wizard again.
+    await page.getByText("Deine gespeicherten Regeln laufen weiter").waitFor();
     const again = await command(app.url, shared, "sync_state");
     assert.equal(again.status, 200, JSON.stringify(again.body));
     assert.equal(again.body.rules.length, 2);

@@ -8,10 +8,12 @@ import { openContext, openApp } from "../lib/browser.mjs";
 
 const state = browserSuite();
 const authed = { authorization: basicHeader(ACCOUNTS.shared) };
+// The opener policy is only sent when the proxy in front says the visitor came over https.
+const overHttps = { ...authed, "x-forwarded-proto": "https" };
 
 test("every response carries the hardening headers", async () => {
   for (const path of ["/", "/api/health", "/manifest.webmanifest", "/nope"]) {
-    const response = await fetch(`${baseUrl}${path}`, { headers: authed });
+    const response = await fetch(`${baseUrl}${path}`, { headers: overHttps });
     const csp = response.headers.get("content-security-policy");
     assert.match(csp, /default-src 'self'/, path);
     assert.match(csp, /script-src 'self' 'unsafe-hashes' 'sha256-/, path);
@@ -23,6 +25,15 @@ test("every response carries the hardening headers", async () => {
     assert.equal(response.headers.get("cross-origin-opener-policy"), "same-origin", path);
     assert.equal(response.headers.get("x-content-type-options"), "nosniff", path);
     assert.equal(response.headers.get("x-frame-options"), "DENY", path);
+  }
+  for (const [proto, label] of [
+    [undefined, "plain http"],
+    ["http", "http behind a proxy"],
+    ["http, https", "a list whose first hop is http"],
+  ]) {
+    const headers = proto ? { ...authed, "x-forwarded-proto": proto } : authed;
+    const response = await fetch(`${baseUrl}/`, { headers });
+    assert.equal(response.headers.get("cross-origin-opener-policy"), null, label);
   }
   const index = await fetch(`${baseUrl}/`, { headers: authed });
   assert.equal(index.headers.get("cache-control"), "no-cache");

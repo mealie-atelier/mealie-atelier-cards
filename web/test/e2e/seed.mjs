@@ -168,9 +168,16 @@ export async function seed(base, token) {
   const recipes = new Map(
     (await call(base, token, "GET", "/api/recipes?perPage=200")).items.map((r) => [r.slug, r]),
   );
+  // The first dish is for today (the Today view needs it). The other two sit on Tuesday and Wednesday
+  // of the current week, not on today + 1 and + 2: those fall into the next week on Saturdays and Sundays.
   const today = new Date();
-  const day = (offset) => {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+  const monday = today.getDate() - ((today.getDay() + 6) % 7);
+  const day = (index) => {
+    const d = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      index ? monday + index : today.getDate(),
+    );
     return [
       d.getFullYear(),
       String(d.getMonth() + 1).padStart(2, "0"),
