@@ -27,7 +27,7 @@ The visual direction is a calm, photographic kitchen studio: excellent food phot
 - Ask only for credentials required by the selected path. Explain that the Mealie URL must be reachable from the Home Assistant host, where to create an API token, and how to resolve common address/certificate errors. Never request credentials in Lovelace card YAML.
 - Keep optional nutrition/AI and experimental settings out of first-run setup. Explain write permissions before users enable household changes; retain safe, explicit defaults.
 - Keep the first-run card wizard short, skippable, keyboard accessible, localized, and focused on choosing a starting view and appearance. Installation, data connection, and card appearance are distinct tasks.
-- Provide no-YAML install instructions first. Keep manual install and YAML-managed-resource recovery as clearly labeled advanced routes, offer the Marketplace path first, and add the Add from link route for catalogs that do not list a package yet.
+- Provide no-YAML install instructions first. Keep manual install and YAML-managed-resource recovery as clearly labeled advanced routes, and offer the Marketplace path first.
 - Validate the complete new-user journey against both paths, including a missing Bridge, missing native Mealie integration, wrong URL, invalid token, stale frontend resource, and direct recovery without removing existing dashboard data.
 
 ## 4. Repository structure

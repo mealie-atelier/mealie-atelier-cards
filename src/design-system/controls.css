@@ -92,6 +92,14 @@
     position: absolute;
     inset: calc((var(--ds-check-size) - var(--ds-check-target)) / 2);
   }
+  /* The theme and other range options and the cook mode keep-awake row get a 44px wide or tall tap target too. */
+  .atelier .range button.range-option {
+    min-width: 44px;
+    justify-content: center;
+  }
+  .atelier .cook-wake {
+    min-height: 44px;
+  }
 }
 .atelier input[type="radio"] {
   border-radius: 50%;

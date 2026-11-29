@@ -140,15 +140,12 @@ test("both landing pages carry every product section and the live card", () => {
 test("landing pages state the install route and setup facts correctly", () => {
   const de = landing(builds.local, "de");
   const en = landing(builds.local, "en");
-  assert.match(
-    de,
-    /„Über Link hinzufügen“ \(ab Home Assistant 2026\.11\) oder in HACS als benutzerdefiniertes Repository/,
-  );
   assert.match(de, /im Marketplace oder in HACS nach „Mealie Atelier Cards“ suchen/);
-  // The catalog feed lags behind the merge, so the install card keeps a fallback for the Cards.
-  assert.match(de, /Findet die Suche sie noch nicht, hilft derselbe Ausweg\./);
-  assert.match(en, /If the search does not find them yet, the same fallback applies\./);
-  // The Bridge is listed too: search first, the link route only as the fallback.
+  // Both packages are in the default catalog, so no page presents a link or custom repository fallback.
+  for (const html of [de, en]) {
+    assert.doesNotMatch(html, /Über Link hinzufügen|benutzerdefiniertes Repository/);
+    assert.doesNotMatch(html, /Add from link|custom repository|take a while to reach/);
+  }
   assert.match(de, /im Marketplace oder in HACS nach „Mealie Atelier Bridge“ suchen/);
   assert.match(en, /search for “Mealie Atelier Bridge” in the Marketplace or in HACS/);
   assert.doesNotMatch(de, /eingereicht|wartet noch auf die Prüfung/);
@@ -156,10 +153,6 @@ test("landing pages state the install route and setup facts correctly", () => {
   // The German page uses the German Home Assistant label, never the English one.
   assert.doesNotMatch(de, /Add from link/);
   assert.match(en, /search for “Mealie Atelier Cards” in the Marketplace or in HACS/);
-  assert.match(
-    en,
-    /“Add from link” \(Home Assistant 2026\.11 and newer\) or in HACS as a custom repository/,
-  );
   for (const html of [de, en]) {
     assert.match(html, /ATELIER_PASSWORD=/);
     assert.match(html, /MEALIE_API_TOKEN=/);
@@ -2028,12 +2021,12 @@ test("the install docs name the Marketplace location and the Bridge version for 
     readme,
     /open \*\*Settings → Marketplace\*\*, tab \*\*Browse\*\* \(route `\/marketplace\/browse`\)/,
   );
-  // The cards are listed in hacs/default: search first, the link route only as the fallback.
+  // The cards are listed in hacs/default: search by name.
   assert.match(
     readme,
     /search for \*\*Mealie Atelier Cards\*\*, open it and choose \*\*Install\*\*/,
   );
-  assert.match(readme, /If the search does not find the cards yet, add them by link/);
+  assert.doesNotMatch(readme, /add them by link|not in your catalog yet/);
   assert.doesNotMatch(readme, /submitted to the default catalog/);
   assert.doesNotMatch(read("docs/FAQ.md"), /submitted to the default catalog|Once they are listed/);
   assert.match(readme, /need Bridge 0\.11 or newer/);
@@ -2213,4 +2206,12 @@ test("demo shopping items keep quantity 1, because their note already carries th
   const block = seed.slice(0, seed.indexOf("}));"));
   assert.match(block, /quantity: 1,/);
   assert.doesNotMatch(block, /quantity: i ===/);
+});
+
+test("the footer support link wraps on 320px phones instead of spilling out of its card", () => {
+  const css = readFileSync(new URL("../demo/live-demo.css", import.meta.url), "utf8");
+  assert.match(
+    css,
+    /@media \(max-width: 359px\)\s*\{\s*\.foot-support \.support-link b,\s*\.foot-support \.support-link small\s*\{\s*white-space: normal;/,
+  );
 });

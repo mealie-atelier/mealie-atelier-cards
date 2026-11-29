@@ -39,3 +39,10 @@ test("setup presets use three aligned columns and a visible preview edge", () =>
 
 // Rendered checks (action rows, badge contrast, checkbox rows, lining figures) live in
 // web/test/dialog-actions-browser.py, which runs the real bundle in Chromium and WebKit.
+
+test("touch screens get 44px tap targets for range options and the cook keep-awake row", () => {
+  const css = read("controls.css");
+  const touch = css.slice(css.indexOf("@media (pointer: coarse)"));
+  assert.match(touch, /\.atelier \.range button\.range-option\s*\{[^}]*min-width: 44px/);
+  assert.match(touch, /\.atelier \.cook-wake\s*\{[^}]*min-height: 44px/);
+});

@@ -3087,6 +3087,13 @@ details[open] .chev {
 .foot-support .support-link small {
   white-space: nowrap;
 }
+/* A 320px phone is too narrow for the English title on one line. */
+@media (max-width: 359px) {
+  .foot-support .support-link b,
+  .foot-support .support-link small {
+    white-space: normal;
+  }
+}
 .foot-cols {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr);

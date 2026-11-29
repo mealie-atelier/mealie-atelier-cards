@@ -58,9 +58,7 @@ Mealie Atelier Cards is listed in the default catalog (`hacs/default`) that the 
 - **HACS** (classic): search for **Mealie Atelier Cards** in HACS, open it and choose **Download**.
 - **Manual**: download `mealie-atelier-cards.js` from the [latest release](https://github.com/mealie-atelier/mealie-atelier-cards/releases/latest) and copy it to the `www/community/mealie-atelier-cards/` folder of your Home Assistant config. Then register it as a resource, either [in the UI](#ui-resource) or [in YAML](#yaml-resource).
 
-New catalog entries take a while to reach every Home Assistant. If the search does not find the cards yet, add them by link: in the Marketplace choose **Add from link**, paste `https://github.com/mealie-atelier/mealie-atelier-cards` and complete the one-time **Connect GitHub** login (a free GitHub account is needed); in classic HACS add the repository as a custom repository of type **Dashboard**.
-
-The button below opens the cards in your Home Assistant. While they are not in your catalog yet, it opens the add dialog, which needs the GitHub connection on Home Assistant 2026.11.
+The button below opens the cards in your Home Assistant.
 
 [![Open the repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mealie-atelier&repository=mealie-atelier-cards&category=plugin)
 
