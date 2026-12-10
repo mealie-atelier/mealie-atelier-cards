@@ -4,6 +4,8 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ## [Unreleased]
 
+## [0.13.3] - 2026-12-10
+
 ### Changed
 
 - Dark theme: the surfaces follow the accent color. Background, panels, sidebar, overlays, dialogs and the dark text on accent buttons used to stay green whatever accent was set; they now take the accent's hue at the same lightness and strength. The default sage looks exactly as before, a grey accent gives a neutral dark theme. The Week Dial mark, the printed pages and the light theme keep their colors. In the web app the page around the card, the status panel and the browser bar follow too.
@@ -774,7 +776,8 @@ These versions were never tagged or dated, so they are kept as plain headings be
 
 - Meal plan API parameters (`start_date`, `end_date`).
 
-[Unreleased]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.2...HEAD
+[Unreleased]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.3...HEAD
+[0.13.3]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.12.18...v0.13.0
