@@ -578,6 +578,23 @@ test("an update of a vanished item reports shopping_item_not_found and can be re
   }
 });
 
+test("a toggle of a vanished item reports shopping_item_not_found instead of blocking the queue", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "atelier-ledger-"));
+  try {
+    // An automation that replaces a note by a parsed item deletes the id a device ticked offline.
+    const { ledger, sent } = await conflictLedger(dir, { items: {} });
+    const gone = op("shopping_toggle", { item_id: "a", checked: true, expected_checked: false });
+    for (let attempt = 0; attempt < 2; attempt++)
+      await assert.rejects(ledger.process(gone), {
+        status: 404,
+        atelierCode: "shopping_item_not_found",
+      });
+    assert.deepEqual(sent, []);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("a clear is a conflict when another device ticked an item the user never saw", async () => {
   const dir = await mkdtemp(join(tmpdir(), "atelier-ledger-"));
   try {

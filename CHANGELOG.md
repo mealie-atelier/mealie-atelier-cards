@@ -4,6 +4,10 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ## [Unreleased]
 
+### Fixed
+
+- Offline shopping: a tick or an edit made offline on an item that was deleted in Mealie meanwhile (for example by an automation that replaces a typed note by a parsed item) no longer stays in the queue for ever. It shows as a conflict with "This item no longer exists in Mealie" and a Discard button, instead of a misleading "check the Mealie address" error that was sent again on every replay. The web app's offline ledger answers such a tick the same way.
+
 ## [0.13.3] - 2026-12-10
 
 ### Changed

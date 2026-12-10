@@ -24598,7 +24598,12 @@ const OFFLINE_ACTIONS = [
   "shopping_update",
   "shopping_clear_checked",
 ];
-const OFFLINE_CONFLICT_CODES = ["offline_conflict", "offline_add_uncertain", "offline_op_reused"];
+const OFFLINE_CONFLICT_CODES = [
+  "offline_conflict",
+  "offline_add_uncertain",
+  "offline_op_reused",
+  "shopping_item_not_found",
+];
 
 /** Index of the last waiting tick on an item (no `findLastIndex`: older wall tablets lack it). */
 function lastToggleIndex(ops, itemId) {

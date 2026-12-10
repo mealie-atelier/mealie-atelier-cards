@@ -242,6 +242,8 @@ test("conflict codes keep the operation with translated text and Discard", async
     ["offline_conflict", /changed elsewhere/],
     ["offline_add_uncertain", /may already be on the list/],
     ["offline_op_reused", /clashes with an earlier one/],
+    // An item deleted elsewhere (an automation replacing a note by a parsed item) is never resent.
+    ["shopping_item_not_found", /no longer exists in Mealie/],
   ]) {
     const { card, script } = setup();
     script.mutate = async () => {

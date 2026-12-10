@@ -205,7 +205,11 @@ export class OfflineLedger {
       try {
         current = await this.readItem(op.payload.item_id);
       } catch (e) {
+        // Not sticky: a replay must report the same code again. A 404 is a conflict the user resolves,
+        // never a retry that holds every later edit of the queue.
         await set("checking");
+        if (e.status === 404)
+          throw err(404, "This item no longer exists in Mealie", "shopping_item_not_found");
         throw e;
       }
       if (typeof current?.checked !== "boolean")
