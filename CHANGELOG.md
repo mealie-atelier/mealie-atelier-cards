@@ -4,9 +4,11 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-10
+
 ### Added
 
-- Shopping list: a typed item such as "250 g Nudeln" is split into amount, unit and food by Mealie's ingredient parser (`nlp`, never OpenAI) when the parse accounts for the whole line: the food and any unit exist in Mealie, the food is one of the typed words, every number is the amount, and nothing is ambiguous ("2-3", "3 x 250 g", "3,5%", "oder"). Words set apart after a comma, in parentheses or before the amount ("Butter, weich", "ca. 300 g") become the note, German decimal commas work ("1,5 kg") and the food's label comes along. Calibrated on 581 real Mealie answers in German and English: of the 392 lines with a correct reading, 347 come through (Home Assistant's rule of an average confidence of 0.98 takes 233 and also lets 9 wrong readings through, such as "Eis" as rice; this rule lets none through). Anything else, a parser error or timeout, and every item added offline goes out exactly as typed. On by default; switch it off with `shopping_parse: false`, in the visual editor or in the Design Studio ("Recognize amounts"). The standalone web app does the same. In Home Assistant this needs Bridge 0.14 or newer ([#7](https://github.com/mealie-atelier/mealie-atelier-cards/issues/7)).
+- Shopping list: a typed item such as "250 g Nudeln" is split into amount, unit and food by Mealie's ingredient parser (`nlp`, never OpenAI) when the parse accounts for the whole line: the food and any unit exist in Mealie, the food is typed in full ("Eis" never becomes "Reis", "Kohl" never "Rotkohl"), every number is the amount, and nothing is ambiguous ("2-3", "3 x 250 g", "3,5%", "oder"). Words set apart after a comma, in parentheses or before the amount ("Butter, weich", "ca. 300 g") become the note, German decimal commas work ("1,5 kg") and the food's label comes along. Calibrated on 581 real Mealie answers in German and English: of the 392 lines with a correct reading, 347 come through (Home Assistant's rule of an average confidence of 0.98 takes 233 and also lets 9 wrong readings through, such as "Eis" as rice; this rule lets none through). Anything else, a parser error or timeout, and every item added offline goes out exactly as typed. On by default; switch it off with `shopping_parse: false`, in the visual editor or in the Design Studio ("Recognize amounts"). The standalone web app does the same. In Home Assistant this needs Bridge 0.14 or newer ([#7](https://github.com/mealie-atelier/mealie-atelier-cards/issues/7)).
 
 ### Changed
 
@@ -789,7 +791,8 @@ These versions were never tagged or dated, so they are kept as plain headings be
 
 - Meal plan API parameters (`start_date`, `end_date`).
 
-[Unreleased]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.3...HEAD
+[Unreleased]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.3...v0.14.0
 [0.13.3]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.0...v0.13.1
