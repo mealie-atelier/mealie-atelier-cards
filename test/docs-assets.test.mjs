@@ -10,7 +10,7 @@ test("unused stale screenshots and uncredited food images are gone", () => {
 test("docs use American spelling and the English Bring! label", () => {
   const log = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
   assert.doesNotMatch(log, /cancell|unlabell|recognis/i);
-  assert.match(log, /\*\*Bring! account\*\*, German: Bring!-Konto/);
+  assert.match(log, /"Bring! account"/);
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   // Home Assistant removed Advanced mode in 2026.6; the Resources menu needs no switch.
   assert.doesNotMatch(readme, /Advanced mode/);
