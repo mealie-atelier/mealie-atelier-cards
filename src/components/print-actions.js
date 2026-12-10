@@ -1,5 +1,11 @@
 /** Manage print settings and open user-configured print output. */
 export const printActionMethods = {
+  /** One shopping row as printed: Mealie's text for structured items, the stored text otherwise. */
+  _shoppingPrintText(item) {
+    return (
+      shoppingItemText(item, this._language) || item.display || item.note || item.food?.name || ""
+    );
+  },
   _openPrint(kind) {
     this._printKind = kind;
     this._modal = "print";
