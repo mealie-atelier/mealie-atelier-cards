@@ -2,5 +2,7 @@
 dist/
 demo/public-site/
 web/public/mealie-atelier-cards.js
+# Shared with the Bridge byte for byte, one line per parser answer.
+web/test/fixtures/parser-cases.json
 node_modules/
 .github/CODE_OF_CONDUCT.md

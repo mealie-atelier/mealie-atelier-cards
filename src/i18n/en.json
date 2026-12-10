@@ -567,7 +567,7 @@
   "editorEntryTypesHint": "Leave all unchecked to show every meal type.",
   "editorAccent": "Accent",
   "editorShoppingParse": "Recognize amounts when adding",
-  "editorShoppingParseHint": "Mealie splits a typed item such as \"250 g pasta\" into amount, unit and food when it is sure and both exist in Mealie. Otherwise the text stays as you typed it, and offline it always does.",
+  "editorShoppingParseHint": "Mealie splits a typed item such as \"250 g pasta\" into amount, unit and food when the result covers everything you typed and the food and unit exist in Mealie. Otherwise the text stays as you typed it, and offline it always does.",
   "shoppingParseSetting": "Recognize amounts",
   "editorShowRecipeImages": "Show recipe images",
   "editorTapAction": "Tap on a recipe",

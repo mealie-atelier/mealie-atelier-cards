@@ -60,6 +60,7 @@ import {
   PARSER,
   PARSE_TIMEOUT_MS as PARSE_TIMEOUT_DEFAULT,
   acceptParsed,
+  normalizeTyped,
 } from "./shopping-parse.mjs";
 // ATELIER_PARSE_TIMEOUT_MS exists only so tests need not wait the full 4 s; it is not a user setting.
 const PARSE_TIMEOUT_MS = Number(process.env.ATELIER_PARSE_TIMEOUT_MS) || PARSE_TIMEOUT_DEFAULT;
@@ -673,11 +674,11 @@ async function parseTyped(typed) {
     const response = await mealie(
       "POST",
       "/api/parser/ingredient",
-      { parser: PARSER, ingredient: typed },
+      { parser: PARSER, ingredient: normalizeTyped(typed) },
       undefined,
       { timeoutMs: PARSE_TIMEOUT_MS },
     );
-    return acceptParsed(response);
+    return acceptParsed(typed, response);
   } catch (error) {
     console.debug("Ingredient parser unavailable:", String(error?.message || error));
     return null;

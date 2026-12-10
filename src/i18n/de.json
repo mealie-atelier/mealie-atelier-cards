@@ -563,7 +563,7 @@
   "editorEntryTypesHint": "Ohne Auswahl werden alle Mahlzeitentypen angezeigt.",
   "editorAccent": "Akzentfarbe",
   "editorShoppingParse": "Mengen beim Hinzufügen erkennen",
-  "editorShoppingParseHint": "Mealie zerlegt einen getippten Eintrag wie „250 g Nudeln“ in Menge, Einheit und Lebensmittel, wenn es sich sicher ist und beide in Mealie angelegt sind. Sonst bleibt der Text, wie du ihn getippt hast. Offline bleibt er immer so.",
+  "editorShoppingParseHint": "Mealie zerlegt einen getippten Eintrag wie „250 g Nudeln“ in Menge, Einheit und Lebensmittel, wenn das Ergebnis alles abdeckt, was du getippt hast. Lebensmittel und Einheit müssen dafür in Mealie angelegt sein. Sonst bleibt der Text, wie du ihn getippt hast. Offline bleibt er immer so.",
   "shoppingParseSetting": "Mengen erkennen",
   "editorShowRecipeImages": "Rezeptbilder anzeigen",
   "editorTapAction": "Antippen eines Rezepts",

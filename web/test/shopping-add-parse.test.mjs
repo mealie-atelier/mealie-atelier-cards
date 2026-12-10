@@ -163,9 +163,25 @@ test("the remainder stays as the note, an absent unit sends no unitId, the label
   });
 });
 
+test("the parser gets decimal points, the typed text stays as typed", async () => {
+  await withApp(async (remote, app) => {
+    remote.rig.parser = answer("one part below the floor");
+    const r = await add(app, { list_id: "l1", note: "1,5 kg Kartoffeln", parse: true });
+    assert.equal((await r.json()).parsed, false);
+    assert.deepEqual(
+      parserCalls(remote).map((x) => x.body),
+      [{ parser: "nlp", ingredient: "1.5 kg Kartoffeln" }],
+    );
+    assert.deepEqual(
+      itemPosts(remote).map((x) => x.body),
+      [typedPost("1,5 kg Kartoffeln")],
+    );
+  });
+});
+
 test("a rejected parse sends the typed text", async () => {
   for (const name of [
-    "average below the threshold",
+    "one part below the floor",
     "unit recognised but not in Mealie",
     "food recognised but not in Mealie",
   ])
