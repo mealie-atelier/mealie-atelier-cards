@@ -369,9 +369,12 @@ export const viewMethods = {
   },
   /** Item text without the quantity Mealie already folds into `display`; a unitless quantity of 1 shows no "1 " prefix. */
   _shoppingLabel(item) {
-    const text = String(item.display || item.note || item.food?.name || this.t("itemFallback"));
+    const built = shoppingItemText(item, this._language);
+    const text = String(
+      built || item.display || item.note || item.food?.name || this.t("itemFallback"),
+    );
     // Only the "1 " Mealie folds into `display` is dropped; typed note text keeps its number.
-    const folded = item.display && item.display !== item.note;
+    const folded = built || (item.display && item.display !== item.note);
     return folded && Number(item.quantity) === 1 && !item.unit
       ? text.replace(/^1(?:[.,]0+)?\s+/, "")
       : text;
@@ -437,6 +440,7 @@ export const viewMethods = {
         : { ...item, ...rest, note: renamed, food: null };
     const quantity = Number(merged.quantity);
     const unit = String(merged.unit?.name || merged.unit?.abbreviation || "").trim();
+    const built = shoppingItemText(merged, this._language);
     const name = merged.food
       ? String(merged.food.name || "").trim()
       : String(merged.note || "").trim();
@@ -444,7 +448,7 @@ export const viewMethods = {
     const display = [quantity > 0 ? String(quantity) : "", unit, name, note]
       .filter(Boolean)
       .join(" ");
-    const local = { ...rest, display: display || merged.display };
+    const local = { ...rest, display: built || display || merged.display };
     if (renamed !== undefined) Object.assign(local, { note: renamed, food: null, isFood: false });
     return local;
   },

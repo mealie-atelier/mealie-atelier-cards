@@ -22,7 +22,13 @@ export const printActionMethods = {
     }
     const html = buildPrintDocument(kind, {
       recipe: this._detail,
-      shopping: this._data.shopping,
+      shopping: this._data.shopping && {
+        ...this._data.shopping,
+        items: asArray(this._data.shopping.items).map((item) => ({
+          ...item,
+          display: this._shoppingLabel(item),
+        })),
+      },
       mealplan: this._plannedMeals(),
       activeList: this._activeList || String(all[0]?.id || ""),
       weekStart: this._weekStart,

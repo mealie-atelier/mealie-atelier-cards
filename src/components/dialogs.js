@@ -387,7 +387,7 @@ export const dialogMethods = {
             ? asArray(this._data.shopping?.items)
                 .filter((x) => String(x.shoppingListId) === String(this._activeList))
                 .filter((x) => d.print_completed === true || !x.checked)
-                .map((x) => x.display || x.note || x.food?.name || "")
+                .map((x) => this._shoppingLabel(x))
             : Array.from({ length: this._config.week_days }, (_, i) => {
                 const day = addDays(this._weekStart, i);
                 const meals = this._plannedMeals()

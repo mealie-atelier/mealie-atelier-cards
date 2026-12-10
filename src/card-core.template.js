@@ -226,6 +226,71 @@ function uuidV4() {
   const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
+/** Mealie's frac.js: the closest fraction of x with a denominator up to `limit`, as [whole, numerator, denominator]. */
+function mealieFraction(x, limit) {
+  let n1 = Math.floor(x);
+  let d1 = 1;
+  let n2 = n1 + 1;
+  let d2 = 1;
+  if (x !== n1) {
+    while (d1 <= limit && d2 <= limit) {
+      const m = (n1 + n2) / (d1 + d2);
+      if (x === m) {
+        if (d1 + d2 <= limit) {
+          d1 += d2;
+          n1 += n2;
+          d2 = limit + 1;
+        } else if (d1 > d2) d2 = limit + 1;
+        else d1 = limit + 1;
+        break;
+      } else if (x < m) {
+        n2 += n1;
+        d2 += d1;
+      } else {
+        n1 += n2;
+        d1 += d2;
+      }
+    }
+  }
+  if (d1 > limit) {
+    d1 = d2;
+    n1 = n2;
+  }
+  const whole = Math.floor(n1 / d1);
+  return [whole, n1 - whole * d1, d1];
+}
+/**
+ * The text of a structured shopping item the way Mealie's own web app builds it (useIngredientTextParser):
+ * the plural of unit and food, the unit abbreviation and the quantity format come from the fields,
+ * not from the stored `display`, which the Mealie server fills in with its own default locale. Food plural
+ * follows the locale rule: German always, English only without a unit. Null for a free text item (no food, and no unit with a note).
+ */
+function shoppingItemText(item, language) {
+  const { food, unit } = item || {};
+  if (!food && !(unit && item.note)) return null;
+  const quantity = Number(item.quantity) || 0;
+  let qty = "";
+  if (quantity > 0) {
+    if (unit && unit.fraction === false) {
+      qty = quantity >= 0.001 ? String(Number(quantity.toPrecision(3))) : "< 0.001";
+    } else {
+      const [whole, num, den] = quantity >= 0.1 ? mealieFraction(quantity, 10) : [0, 1, 10];
+      qty = `${whole > 0 ? whole : ""}${num > 0 ? ` ${num}/${den}` : ""}`.trim();
+      if (quantity < 0.1) qty = `< ${qty}`;
+    }
+  }
+  const pluralUnit = quantity > 1;
+  const pluralFood = !(quantity && quantity <= 1) && (language === "de" || !(quantity && unit));
+  let unitName = "";
+  if (unit && quantity) {
+    if (unit.useAbbreviation)
+      unitName =
+        (pluralUnit ? unit.pluralAbbreviation || unit.abbreviation : unit.abbreviation) || "";
+    if (!unitName) unitName = (pluralUnit ? unit.pluralName || unit.name : unit.name) || "";
+  }
+  const name = food ? (pluralFood ? food.pluralName || food.name : food.name) || "" : "";
+  return [qty, unitName, name, item.note || ""].filter(Boolean).join(" ").trim();
+}
 function ingredientName(row) {
   return (
     row?.display ||
