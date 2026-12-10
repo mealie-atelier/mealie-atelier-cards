@@ -69,7 +69,12 @@ export function validateOperation(operation) {
     p.note.length > 250
   )
     throw err(400, "Add needs an existing list and note");
-  return { id: operation.id, action: operation.action, payload: structuredClone(p) };
+  // An add keeps only what it needs; `parse` survives only as the exact boolean true.
+  const payload =
+    operation.action === "shopping_add"
+      ? { list_id: p.list_id, note: p.note, ...(p.parse === true ? { parse: true } : {}) }
+      : structuredClone(p);
+  return { id: operation.id, action: operation.action, payload };
 }
 /** The label Mealie shows once it rebuilds the display: quantity, unit, name and note. */
 const rebuilt = (item, withOne) => {

@@ -56,6 +56,13 @@ import {
   securityHeaders,
 } from "./security.mjs";
 import { createAccessVerifier, parseAccessConfig } from "./access-jwt.mjs";
+import {
+  PARSER,
+  PARSE_TIMEOUT_MS as PARSE_TIMEOUT_DEFAULT,
+  acceptParsed,
+} from "./shopping-parse.mjs";
+// ATELIER_PARSE_TIMEOUT_MS exists only so tests need not wait the full 4 s; it is not a user setting.
+const PARSE_TIMEOUT_MS = Number(process.env.ATELIER_PARSE_TIMEOUT_MS) || PARSE_TIMEOUT_DEFAULT;
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -387,11 +394,11 @@ function params(data) {
   );
 }
 
-async function mealie(method, path, body, query) {
+async function mealie(method, path, body, query, { timeoutMs = 25000 } = {}) {
   if (!path.startsWith("/api/") || path.includes("..")) throw bad("Unsupported path");
   const url = MEALIE_URL + path + (query ? "?" + params(query) : "");
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 25000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(url, {
       method,
@@ -660,6 +667,56 @@ function syncAfterAdd(listId) {
   }
 }
 
+/** Asks Mealie's ingredient parser about a typed line; any failure means "keep the text". */
+async function parseTyped(typed) {
+  try {
+    const response = await mealie(
+      "POST",
+      "/api/parser/ingredient",
+      { parser: PARSER, ingredient: typed },
+      undefined,
+      { timeoutMs: PARSE_TIMEOUT_MS },
+    );
+    return acceptParsed(response);
+  } catch (error) {
+    console.debug("Ingredient parser unavailable:", String(error?.message || error));
+    return null;
+  }
+}
+const withParsed = (result, parsed) =>
+  result && typeof result === "object" && !Array.isArray(result) ? { ...result, parsed } : result;
+/** A typed add: structured when the parser is sure (and asked for), else exactly as typed. */
+async function addShoppingItem(payload) {
+  const shoppingListId = identifier(payload.list_id);
+  const typed = text(payload.note);
+  // The parser step is optional: only the boolean true asks for it.
+  const parsed = payload.parse === true ? await parseTyped(typed) : null;
+  if (parsed) {
+    try {
+      const result = await mealie("POST", "/api/households/shopping/items", {
+        shoppingListId,
+        foodId: parsed.foodId,
+        ...(parsed.unitId ? { unitId: parsed.unitId } : {}),
+        ...(parsed.labelId ? { labelId: parsed.labelId } : {}),
+        quantity: parsed.quantity,
+        note: parsed.note,
+        checked: false,
+      });
+      return withParsed(result, true);
+    } catch (error) {
+      // Mealie refused the structured item, nothing was written: the text add below is safe.
+      if (error?.status !== 400 && error?.status !== 422) throw error;
+    }
+  }
+  const result = await mealie("POST", "/api/households/shopping/items", {
+    shoppingListId,
+    note: typed,
+    quantity: 0,
+    checked: false,
+  });
+  return withParsed(result, false);
+}
+
 async function mutate(action, payload, req) {
   if (READ_ONLY)
     throw Object.assign(new Error("Mealie Atelier is in read-only mode"), {
@@ -748,12 +805,7 @@ async function mutate(action, payload, req) {
       return added;
     }
     case "shopping_add": {
-      const added = await mealie("POST", "/api/households/shopping/items", {
-        shoppingListId: identifier(payload.list_id),
-        note: text(payload.note),
-        quantity: 0,
-        checked: false,
-      });
+      const added = await addShoppingItem(payload);
       syncAfterAdd(payload.list_id);
       return added;
     }

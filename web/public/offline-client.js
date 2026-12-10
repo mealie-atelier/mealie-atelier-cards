@@ -175,6 +175,13 @@ export class AtelierOfflineClient {
         !this.snapshot.lists.some((l) => String(l.id) === String(data.list_id))
       )
         throw offlineError("offlineInvalidItem");
+      // A typed add may be parsed into quantity and unit only while online; offline it goes out as typed.
+      if (action === "shopping_add")
+        data = {
+          list_id: data.list_id,
+          note: data.note,
+          ...(data.parse === true && navigator.onLine ? { parse: true } : {}),
+        };
     }
     this.operations.push({ id, action, payload: data, state: "pending", createdAt: Date.now() });
     await store.putOp(this.operations[this.operations.length - 1]);
