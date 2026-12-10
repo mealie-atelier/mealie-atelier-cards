@@ -387,7 +387,10 @@ export const dialogMethods = {
             ? asArray(this._data.shopping?.items)
                 .filter((x) => String(x.shoppingListId) === String(this._activeList))
                 .filter((x) => d.print_completed === true || !x.checked)
-                .map((x) => this._shoppingPrintText(x))
+                .map((x) => {
+                  const parts = this._shoppingParts(x);
+                  return parts ? { html: shoppingPartsHtml(parts) } : this._shoppingPrintText(x);
+                })
             : Array.from({ length: this._config.week_days }, (_, i) => {
                 const day = addDays(this._weekStart, i);
                 const meals = this._plannedMeals()
@@ -480,7 +483,7 @@ export const dialogMethods = {
                   .slice(0, 7)
                   .map(
                     (x) =>
-                      `<div class="paper-preview-row">${paperTick}<span>${esc(x)}</span></div>`,
+                      `<div class="paper-preview-row">${paperTick}<span>${x?.html ?? esc(x)}</span></div>`,
                   )
                   .join("") || '<div class="paper-preview-row">–</div>'
           }</div>
@@ -562,6 +565,7 @@ export const dialogMethods = {
           )
           .join("")}</div></div>
         <div class="settings-group"><label class="field"><span><input type="checkbox" data-input="show-images" ${d.show_images !== false ? "checked" : ""}> ${esc(this.t("pictures"))}</span></label></div>
+        <div class="settings-group"><label class="field"><span><input type="checkbox" data-input="shopping-parse" ${d.shopping_parse !== false ? "checked" : ""}> ${esc(this.t("shoppingParseSetting"))}</span></label></div>
         <div class="settings-group"><h3>${esc(this.t("editorPrintStudio"))}</h3><p class="settings-hint">${this.t("uiSeparateA4LayoutsForRecipesShoppingAndYourWeeklyPlan")}</p><button class="btn" data-action="print-settings">${icon("print", 14)} ${this.t("uiOpenPrintSettings")}</button></div>
         <div class="settings-group support-group"><h3>${this.t("uiEnjoyingTheAtelier")}</h3><p class="settings-hint">${this.t("uiIfItMakesYourKitchenRoutineBetterYouCanOptionallySupportItsDevelopmentOnKoFi")}</p><a class="btn support-link" href="https://ko-fi.com/allesautomatisch" target="_blank" rel="noopener noreferrer">${icon("spark", 14)} ${this.t("uiSayThanksOnKoFi")} <span aria-hidden="true">↗</span></a></div>
         <p class="settings-hint">${esc(this.t("configured"))}</p><div class="form-actions design-actions"><button class="btn" data-action="reset-design">${esc(this.t("resetDesign"))}</button><button class="btn primary" data-action="close-modal">${esc(this.t("done"))}</button></div></div>`;

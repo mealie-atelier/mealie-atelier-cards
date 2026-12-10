@@ -454,6 +454,7 @@ class MealieAtelierEditor extends HTMLElement {
       ],
     )}</div>
     <label class="line"><input type="checkbox" data-key="show_images" ${c.show_images !== false ? "checked" : ""}> ${tr("editorShowRecipeImages")}</label>
+    <label class="line"><input type="checkbox" data-key="shopping_parse" ${c.shopping_parse !== false ? "checked" : ""}> ${tr("editorShoppingParse")}</label><p class="hint">${tr("editorShoppingParseHint")}</p>
     <div class="group"><label for="atelier-week_start">${tr("editorWeekStart")}</label>${choose(
       "week_start",
       [

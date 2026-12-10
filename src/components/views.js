@@ -379,6 +379,24 @@ export const viewMethods = {
       ? text.replace(/^1(?:[.,]0+)?\s+/, "")
       : text;
   },
+  /** shoppingItemParts with the unitless "1" dropped, like _shoppingLabel; null for a free text item. */
+  _shoppingParts(item) {
+    const parts = shoppingItemParts(item, this._language);
+    if (parts && Number(item.quantity) === 1 && !item.unit) parts.amount = "";
+    return parts;
+  },
+  /** Escaped label markup: amount and note in normal weight, the food bold (like Mealie); free text stays plain. */
+  _shoppingLabelHtml(item) {
+    const parts = this._shoppingParts(item);
+    if (!parts) return esc(this._shoppingLabel(item));
+    return [
+      parts.amount && `<span class="shopping-amount">${esc(parts.amount)}</span>`,
+      parts.food && `<strong class="shopping-food">${esc(parts.food)}</strong>`,
+      parts.note && `<span class="shopping-note">${esc(parts.note)}</span>`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+  },
   /** Rows that exist only on this device (waiting add or unsent save) cannot be edited yet. */
   _shoppingRowBusy(item) {
     return /^(pending|local)-/.test(String(item.id));
@@ -390,7 +408,7 @@ export const viewMethods = {
     const actions = editable
       ? `<span class="shopping-actions"><button class="icon-btn shopping-action" type="button" data-action="shopping-edit-form" data-id="${esc(id)}" title="${esc(this.t("shoppingEditItem", { item: label }))}" aria-label="${esc(this.t("shoppingEditItem", { item: label }))}">${icon("edit", 16)}</button><button class="icon-btn shopping-action shopping-delete" type="button" data-action="shopping-delete" data-id="${esc(id)}" title="${esc(this.t("shoppingDeleteItem", { item: label }))}" aria-label="${esc(this.t("shoppingDeleteItem", { item: label }))}">${icon("trash", 16)}</button></span>`
       : "";
-    return `<div class="shopping-row ${item.checked ? "checked" : ""}"><button class="check-ui" data-action="shopping-toggle" data-id="${esc(item.id)}" data-checked="${item.checked ? "true" : "false"}" role="checkbox" aria-checked="${item.checked ? "true" : "false"}" ${!this._canTickShopping || this._shoppingRowBusy(item) ? 'disabled aria-disabled="true"' : ""} aria-label="${esc(id.startsWith("local-") ? this.t("offlineWaiting") : id.startsWith("pending-") ? this.t("uiSaving") : this.t(item.checked ? "uiMarkShoppingOpen" : "uiMarkShoppingComplete", { item: label }))}">${icon("check", 14)}</button><span class="shopping-name">${esc(label)}</span><span class="shopping-qty">${esc(item.offlineWaiting ? this.t("offlineWaiting") : "")}</span>${actions}</div>`;
+    return `<div class="shopping-row ${item.checked ? "checked" : ""}"><button class="check-ui" data-action="shopping-toggle" data-id="${esc(item.id)}" data-checked="${item.checked ? "true" : "false"}" role="checkbox" aria-checked="${item.checked ? "true" : "false"}" ${!this._canTickShopping || this._shoppingRowBusy(item) ? 'disabled aria-disabled="true"' : ""} aria-label="${esc(id.startsWith("local-") ? this.t("offlineWaiting") : id.startsWith("pending-") ? this.t("uiSaving") : this.t(item.checked ? "uiMarkShoppingOpen" : "uiMarkShoppingComplete", { item: label }))}">${icon("check", 14)}</button><span class="shopping-name">${this._shoppingLabelHtml(item)}</span><span class="shopping-qty">${esc(item.offlineWaiting ? this.t("offlineWaiting") : "")}</span>${actions}</div>`;
   },
   /** Starting values of the edit form. A free-text item has no food: its name is its note. */
   _shoppingEditFields(item) {
@@ -517,7 +535,7 @@ export const viewMethods = {
               .slice(0, 6)
               .map(
                 (x) =>
-                  `<div class="mini-shopping"><button class="check-ui" data-action="shopping-toggle" data-id="${esc(x.id)}" data-checked="false" role="checkbox" aria-checked="false" aria-label="${esc(String(x.id).startsWith("local-") ? this.t("offlineWaiting") : String(x.id).startsWith("pending-") ? this.t("uiSaving") : this.t("uiMarkComplete") + this._shoppingLabel(x))}" ${!this._canTickShopping || /^(pending|local)-/.test(String(x.id)) ? 'disabled aria-disabled="true"' : ""}>${icon("check", 14)}</button><span class="mini-shopping-name">${esc(this._shoppingLabel(x))}</span></div>`,
+                  `<div class="mini-shopping"><button class="check-ui" data-action="shopping-toggle" data-id="${esc(x.id)}" data-checked="false" role="checkbox" aria-checked="false" aria-label="${esc(String(x.id).startsWith("local-") ? this.t("offlineWaiting") : String(x.id).startsWith("pending-") ? this.t("uiSaving") : this.t("uiMarkComplete") + this._shoppingLabel(x))}" ${!this._canTickShopping || /^(pending|local)-/.test(String(x.id)) ? 'disabled aria-disabled="true"' : ""}>${icon("check", 14)}</button><span class="mini-shopping-name">${this._shoppingLabelHtml(x)}</span></div>`,
               )
               .join("")
           : this._failedParts?.has("shopping")

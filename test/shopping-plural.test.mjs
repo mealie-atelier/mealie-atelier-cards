@@ -122,8 +122,8 @@ test("print and offline names use the structured text only for structured items"
   const free = { id: "2", shoppingListId: "l1", quantity: 1, note: "Milch", display: "1 Milch" };
   const empty = { id: "3", shoppingListId: "l1" };
   const { doc, preview } = printed([structured, free, empty]);
-  assert.deepEqual(doc, ["175 Gramm Nudeln", "1 Milch", ""]);
-  assert.match(preview, /175 Gramm Nudeln/);
+  assert.deepEqual(doc, ["175 Gramm <strong>Nudeln</strong>", "1 Milch", ""]);
+  assert.match(preview, /175 Gramm <strong>Nudeln<\/strong>/);
   assert.match(preview, /1 Milch/);
   assert.doesNotMatch(preview, /Artikel/);
   const c = card("de");

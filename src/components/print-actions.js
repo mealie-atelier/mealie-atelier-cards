@@ -33,6 +33,7 @@ export const printActionMethods = {
         items: asArray(this._data.shopping.items).map((item) => ({
           ...item,
           display: shoppingItemText(item, this._language) || item.display,
+          parts: this._shoppingParts(item),
         })),
       },
       mealplan: this._plannedMeals(),

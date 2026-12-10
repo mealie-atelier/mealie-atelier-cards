@@ -49,6 +49,7 @@ const DEFAULTS = {
   density: "comfortable",
   columns: 3,
   show_images: true,
+  shopping_parse: true,
   keep_awake: true,
   photo_ratio: "portrait",
   print_style: "editorial",
@@ -272,6 +273,14 @@ function mealieFraction(x, limit) {
  * mixed fraction otherwise (also without a unit). Null for a free text item (no food, and no unit with a note).
  */
 function shoppingItemText(item, language) {
+  const parts = shoppingItemParts(item, language);
+  return parts ? [parts.amount, parts.food, parts.note].filter(Boolean).join(" ").trim() : null;
+}
+/**
+ * The pieces of shoppingItemText: `amount` (quantity and unit, may be empty), `food` (plural aware, may be
+ * empty when there is a unit and a note but no food) and `note`. Null for a free text item.
+ */
+function shoppingItemParts(item, language) {
   const { food, unit } = item || {};
   if (!food && !(unit && item.note)) return null;
   const quantity = Number(item.quantity) || 0;
@@ -295,7 +304,11 @@ function shoppingItemText(item, language) {
     if (!unitName) unitName = (pluralUnit ? unit.pluralName || unit.name : unit.name) || "";
   }
   const name = food ? (pluralFood ? food.pluralName || food.name : food.name) || "" : "";
-  return [qty, unitName, name, item.note || ""].filter(Boolean).join(" ").trim();
+  return {
+    amount: [qty, unitName].filter(Boolean).join(" "),
+    food: name,
+    note: item.note || "",
+  };
 }
 function ingredientName(row) {
   return (
@@ -2620,6 +2633,7 @@ class MealieAtelierCard extends HTMLElement {
         "columns",
         "radius",
         "show_images",
+        "shopping_parse",
         "keep_awake",
         "photo_ratio",
         "print_style",
@@ -2639,7 +2653,11 @@ class MealieAtelierCard extends HTMLElement {
     if (field === "density" && !["compact", "comfortable"].includes(value)) return;
     if (field === "motion" && !["expressive", "balanced", "off"].includes(value)) return;
     if (field === "radius" && !["large", "small", "square"].includes(value)) return;
-    if ((field === "show_images" || field === "keep_awake") && typeof value !== "boolean") return;
+    if (
+      (field === "show_images" || field === "shopping_parse" || field === "keep_awake") &&
+      typeof value !== "boolean"
+    )
+      return;
     if (field === "photo_ratio" && !["portrait", "square", "landscape"].includes(value)) return;
     if (field === "print_style" && !["editorial", "compact", "minimal"].includes(value)) return;
     if (
@@ -3429,6 +3447,10 @@ class MealieAtelierCard extends HTMLElement {
       this._setDesign("show_images", Boolean(el.checked));
       return;
     }
+    if (type === "shopping-parse") {
+      this._setDesign("shopping_parse", Boolean(el.checked));
+      return;
+    }
     const printFields = {
       "print-image": "print_image",
       "print-checkboxes": "print_checkboxes",
@@ -3671,7 +3693,16 @@ class MealieAtelierCard extends HTMLElement {
         if (this._activeList && tidy(values.note))
           ok = await this._mutate(
             "shopping_add",
-            { list_id: this._activeList, note: tidy(values.note) },
+            {
+              list_id: this._activeList,
+              note: tidy(values.note),
+              // Ask Mealie to split "250 g Nudeln" only when online; offline the text goes out as typed.
+              ...(this._design.shopping_parse !== false &&
+              this._hass?.connected !== false &&
+              (typeof navigator === "undefined" || navigator.onLine !== false)
+                ? { parse: true }
+                : {}),
+            },
             "shopping",
             () =>
               this._optimisticAdd("shopping", {

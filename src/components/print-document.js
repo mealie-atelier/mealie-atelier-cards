@@ -13,6 +13,17 @@ function wirePrintToolbar(popup) {
   popup.focus();
 }
 
+/** Escaped markup of a structured shopping row: amount and note plain, the food bold (like Mealie). */
+function shoppingPartsHtml(parts) {
+  return [esc(parts.amount), parts.food && `<strong>${esc(parts.food)}</strong>`, esc(parts.note)]
+    .filter(Boolean)
+    .join(" ");
+}
+/** One printed shopping row body: split parts for a structured item, else the stored text and quantity. */
+function shoppingPrintBody(item) {
+  if (item.parts) return `<span>${shoppingPartsHtml(item.parts)}</span>`;
+  return `<span>${esc(item.display || item.note || item.food?.name || "")}</span><b>${item.quantity && item.quantity !== 1 ? esc(item.quantity) : ""}</b>`;
+}
 // Build a standalone print document and escape every Mealie field before rendering it.
 function buildPrintDocument(
   kind,
@@ -168,7 +179,7 @@ function buildPrintDocument(
     heading = `<div class="eyebrow">${esc(words.shopping)} · ${esc(words.created)}</div><h1>${esc(selected?.name || words.shop)}</h1>
       <p class="dek">${esc(t(items.length === 1 ? "printDocItems.one" : "printDocItems.other", { count: items.length }))} · ${esc(new Intl.DateTimeFormat(locale || "de-DE", { day: "numeric", month: "long", year: "numeric" }).format(new Date()))}</p>`;
     body = `<section class="shopping-print"><h2>${esc(words.shop)}</h2><div class="shopping-items ${items.length > 12 ? "two-columns" : ""}">
-      ${items.length ? items.map((item) => `<div class="shopping-print-row">${tick()}<span>${esc(item.display || item.note || item.food?.name || "")}</span><b>${item.quantity && item.quantity !== 1 ? esc(item.quantity) : ""}</b></div>`).join("") : `<p class="quiet">${esc(words.empty)}</p>`}
+      ${items.length ? items.map((item) => `<div class="shopping-print-row">${tick()}${shoppingPrintBody(item)}</div>`).join("") : `<p class="quiet">${esc(words.empty)}</p>`}
       </div></section>${noteLines}`;
   } else if (kind === "mealplan") {
     const mondayDate =
@@ -230,7 +241,7 @@ function buildPrintDocument(
   .note-section{margin-top:24px;break-inside:avoid}.note-section h2{margin-bottom:13px}.write-line{border-bottom:1px solid var(--rule);height:19px}
   .shopping-items{max-width:100%}.shopping-items.two-columns{columns:2;column-gap:17mm}
   .shopping-print-row{display:flex;gap:13px;padding:10px 0;border-bottom:1px solid var(--rule);font-size:11px;line-height:1.5;break-inside:avoid}
-  .shopping-print-row span:not(.tick){flex:1;overflow-wrap:anywhere}.shopping-print-row b{font-weight:500;color:var(--soft)}
+  .shopping-print-row span:not(.tick){flex:1;overflow-wrap:anywhere}.shopping-print-row b{font-weight:500;color:var(--soft)}.shopping-print-row strong{font-weight:700}
   .week-print{display:grid;grid-template-columns:repeat(var(--week-days,7),minmax(0,1fr));gap:5mm;align-items:start}
   .week-day{border-top:3px solid #8dab98;padding-top:12px;break-inside:avoid;min-width:0}
   .weekday{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.7px;line-height:1.6;margin-bottom:18px}

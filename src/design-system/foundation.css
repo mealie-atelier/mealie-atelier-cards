@@ -749,6 +749,13 @@ ha-card {
   overflow-wrap: break-word;
   hyphens: auto;
 }
+.atelier .shopping-amount,
+.atelier .shopping-note {
+  font-weight: 400;
+}
+.atelier .shopping-food {
+  font-weight: 700;
+}
 .atelier .shopping-qty {
   font-size: 11px;
   color: var(--at-sub);
