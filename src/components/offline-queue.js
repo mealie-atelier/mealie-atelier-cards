@@ -178,7 +178,13 @@ export const offlineQueueMethods = {
     return { list_id: String(payload.list_id), note: String(payload.note) };
   },
   _offlineItemName(item) {
-    return String(item?.display || item?.note || item?.food?.name || this.t("itemFallback"));
+    return String(
+      shoppingItemText(item, this._language) ||
+        item?.display ||
+        item?.note ||
+        item?.food?.name ||
+        this.t("itemFallback"),
+    );
   },
   /** Shopping items as the user expects them: waiting ticks applied, waiting adds appended. */
   _offlineItems(items) {

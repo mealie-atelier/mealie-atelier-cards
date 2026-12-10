@@ -260,10 +260,16 @@ function mealieFraction(x, limit) {
   return [whole, n1 - whole * d1, d1];
 }
 /**
- * The text of a structured shopping item the way Mealie's own web app builds it (useIngredientTextParser):
- * the plural of unit and food, the unit abbreviation and the quantity format come from the fields,
- * not from the stored `display`, which the Mealie server fills in with its own default locale. Food plural
- * follows the locale rule: German always, English only without a unit. Null for a free text item (no food, and no unit with a note).
+ * The text of a structured shopping item as Mealie's shopping list page shows it. Source, Mealie v3.32.0
+ * (the page renders RecipeIngredientListItem.vue, which calls useParsedIngredientText):
+ * frontend/app/composables/recipes/use-recipe-ingredients.ts (quantity, unit and food rules, DECIMAL_PRECISION 3,
+ * FRAC_MIN_DENOM 10), frontend/app/composables/recipes/use-fraction.ts (frac), mealie/lang/locale_config.py
+ * (plural_food_handling: default always, en-GB and en-US without-unit). The backend `display` of
+ * mealie/schema/recipe/recipe_ingredient.py is not used by the page: the server fills it with its own default
+ * locale, which is why it reads "175 Gramm Nudel".
+ * Rules: unit only when quantity is not 0; unit plural above 1; food plural never at 1 or less, else
+ * German always and English only without a unit; decimal quantity when the unit is not a fraction unit,
+ * mixed fraction otherwise (also without a unit). Null for a free text item (no food, and no unit with a note).
  */
 function shoppingItemText(item, language) {
   const { food, unit } = item || {};
@@ -271,7 +277,7 @@ function shoppingItemText(item, language) {
   const quantity = Number(item.quantity) || 0;
   let qty = "";
   if (quantity > 0) {
-    if (unit && unit.fraction === false) {
+    if (unit && !unit.fraction) {
       qty = quantity >= 0.001 ? String(Number(quantity.toPrecision(3))) : "< 0.001";
     } else {
       const [whole, num, den] = quantity >= 0.1 ? mealieFraction(quantity, 10) : [0, 1, 10];
