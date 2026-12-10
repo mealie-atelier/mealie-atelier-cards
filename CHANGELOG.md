@@ -4,9 +4,18 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ## [Unreleased]
 
+### Added
+
+- Shopping list: a typed item such as "250 g Nudeln" is split into amount, unit and food by Mealie's ingredient parser (`nlp`, never OpenAI) when Mealie is sure (average confidence of at least 0.98, as in Home Assistant's Mealie integration) and the food and any unit exist in Mealie. A remainder such as "die guten" stays as the note and the food's label comes along. Anything less, a parser error or timeout, and every item added offline goes out exactly as typed. On by default; switch it off with `shopping_parse: false`, in the visual editor or in the Design Studio ("Recognize amounts"). The standalone web app does the same. In Home Assistant this needs Bridge 0.14 or newer ([#7](https://github.com/mealie-atelier/mealie-atelier-cards/issues/7)).
+
+### Changed
+
+- Shopping rows read like Mealie: amount and unit in normal weight, the food bold, in the list, the mini list, the print document and the print preview.
+
 ### Fixed
 
 - Offline shopping: a tick or an edit made offline on an item that was deleted in Mealie meanwhile (for example by an automation that replaces a typed note by a parsed item) no longer stays in the queue for ever. It shows as a conflict with "This item no longer exists in Mealie" and a Discard button, instead of a misleading "check the Mealie address" error that was sent again on every replay. The web app's offline ledger answers such a tick the same way.
+- Print: a structured item no longer prints its amount a second time in the trailing column.
 
 ## [0.13.3] - 2026-12-10
 
