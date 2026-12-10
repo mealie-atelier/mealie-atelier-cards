@@ -157,16 +157,6 @@
         { id: "list-1", name: demoLanguage === "de" ? "Wocheneinkauf" : "Weekly shop" },
         { id: "list-2", name: demoLanguage === "de" ? "Vorrat" : "Pantry" },
       ];
-      let shoppingItems = recipeStories
-        .flatMap((story) => story.ingredients)
-        .slice(0, 5)
-        .map((note, i) => ({
-          id: "sh-" + i,
-          shoppingListId: "list-1",
-          note,
-          checked: i === 2,
-          quantity: 1,
-        }));
       const details = recipes.map((recipe, index) => ({
         ...recipe,
         description: recipeStories[index].description,
@@ -203,6 +193,34 @@
               : [],
         })),
       }));
+      // demo-start-list-start
+      // The first five recipe rows, stored as Mealie stores a recipe's shopping items: parsed rows
+      // with amount, unit and food (shown like Mealie, the food bold), the rest as plain notes.
+      const startNumber = new Intl.NumberFormat(demoLanguage, { maximumFractionDigits: 2 });
+      let shoppingItems = details
+        .flatMap((detail) => detail.recipeIngredient)
+        .slice(0, 5)
+        .map((row, i) => {
+          const base = { id: "sh-" + i, shoppingListId: "list-1", checked: i === 2 };
+          if (!row.quantity)
+            return { ...base, display: row.display, note: row.display, quantity: 0 };
+          return {
+            ...base,
+            quantity: row.quantity,
+            unit: row.unit,
+            food: row.food,
+            note: row.note,
+            display: mealieDisplay(
+              row.quantity,
+              startNumber.format(row.quantity),
+              row.unit,
+              row.food,
+              row.note,
+              demoLanguage,
+            ),
+          };
+        });
+      // demo-start-list-end
 
       // All Kitchen Intelligence changes in this showroom are memory-only fictional data.
       let demoStudio = {

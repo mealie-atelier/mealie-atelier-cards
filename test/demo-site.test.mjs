@@ -2199,15 +2199,6 @@ test("deep links stay aligned to the target while the layout above it settles", 
   }
 });
 
-test("demo shopping items keep quantity 1, because their note already carries the amount", () => {
-  // The edit dialog shows note and quantity side by side: "1 EL Olivenöl" with Menge 2 would double the oil.
-  const preview = read("demo/preview.html");
-  const seed = preview.slice(preview.indexOf("let shoppingItems = recipeStories"));
-  const block = seed.slice(0, seed.indexOf("}));"));
-  assert.match(block, /quantity: 1,/);
-  assert.doesNotMatch(block, /quantity: i ===/);
-});
-
 test("the footer support link wraps on 320px phones instead of spilling out of its card", () => {
   const css = readFileSync(new URL("../demo/live-demo.css", import.meta.url), "utf8");
   assert.match(
