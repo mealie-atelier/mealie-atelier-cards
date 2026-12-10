@@ -6,19 +6,25 @@
   --shell-space-4: 16px;
   --shell-space-5: 20px;
   --shell-space-6: 24px;
-  --shell-ink: #e8f1ec;
-  --shell-muted: #afc2b6;
-  --shell-panel: #1a2824;
-  --shell-panel-raised: #22362e;
-  --shell-line: rgba(202, 226, 209, 0.16);
-  --shell-accent: #9dcbb2;
+  /* Dark colors read the card's --at-t-* tint (set on the root by index.html), so the page follows
+     the accent; without it they are the brand green. */
+  --shell-ink: rgb(var(--at-t-e8f1ec, 232, 241, 236));
+  --shell-muted: rgb(var(--at-t-afc2b6, 175, 194, 182));
+  --shell-panel: rgb(var(--at-t-1a2824, 26, 40, 36));
+  --shell-panel-raised: rgb(var(--at-t-22362e, 34, 54, 46));
+  --shell-line: rgba(var(--at-t-cae2d1, 202, 226, 209), 0.16);
+  --shell-accent: var(--at-shell-accent, #9dcbb2);
   --shell-control: 48px;
   --shell-radius: 16px;
-  --shell-focus: 0 0 0 3px rgba(157, 203, 178, 0.26);
-  --shell-page: #101613;
-  --shell-page-gradient: radial-gradient(ellipse at top, #2a372d 0, #101613 56%);
-  --shell-button: #294337;
-  --shell-button-hover: #345642;
+  --shell-focus: 0 0 0 3px color-mix(in srgb, var(--shell-accent) 26%, transparent);
+  --shell-page: rgb(var(--at-t-101613, 16, 22, 19));
+  --shell-page-gradient: radial-gradient(
+    ellipse at top,
+    rgb(var(--at-t-2a372d, 42, 55, 45)) 0,
+    rgb(var(--at-t-101613, 16, 22, 19)) 56%
+  );
+  --shell-button: rgb(var(--at-t-294337, 41, 67, 55));
+  --shell-button-hover: rgb(var(--at-t-345642, 52, 86, 66));
   --shell-soft: rgba(255, 255, 255, 0.025);
   --shell-hover: rgba(255, 255, 255, 0.07);
   --ds-motion-fast: 140ms;
@@ -153,8 +159,8 @@
   height: 8px;
   border-radius: 50%;
   flex: none;
-  background: #87a293;
-  box-shadow: 0 0 0 4px rgba(135, 162, 147, 0.09);
+  background: rgb(var(--at-t-87a293, 135, 162, 147));
+  box-shadow: 0 0 0 4px rgba(var(--at-t-87a293, 135, 162, 147), 0.09);
 }
 .a-sync-indicator[data-tone="ok"] {
   background: #9dcbb2;

@@ -100,7 +100,7 @@ test("dark and neutral stone-light palettes share central tokens and theme trans
   assert.match(template, /mealie-atelier-motion-change/);
   assert.match(standalone, /syncShellTheme\(card\._design\.theme\)/);
   assert.match(standalone, /card\._design\.motion \|\| "expressive"/);
-  assert.match(standalone, /normalizedTheme === "light" \? "#f4f1eb"/);
+  assert.match(standalone, /normalizedTheme === "light"\s*\?\s*"#f4f1eb"/);
 });
 test("Ko-fi support is voluntary, discoverable in Design Studio, and styled with shared tokens", () => {
   const dialogs = file("src/components/dialogs.js");
@@ -340,7 +340,13 @@ test("text on accent fills follows the accent: white on dark accents, dark ink o
   assert.equal(ink("#3e6b48"), "#fffdfa");
   assert.equal(ink("#1f3a8a"), "#fffdfa");
   assert.equal(ink("#9dcbb2"), "#12221b");
-  assert.equal(ink("#f2c94c"), "#12221b");
+  // In dark mode the dark ink takes the accent's hue like the surfaces: still dark, no longer green.
+  const honey = ink("#f2c94c");
+  assert.notEqual(honey, "#12221b");
+  assert.ok(
+    parseInt(honey.slice(1, 3), 16) < 0x30 && parseInt(honey.slice(3, 5), 16) < 0x30,
+    honey,
+  );
 });
 test("enter animations do not hold their end frame, so text is not left on a blurred layer", () => {
   const motion = file("src/design-system/motion.css");

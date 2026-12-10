@@ -195,13 +195,26 @@
         columns: 3,
         language: "auto",
       });
+      // The browser bar color of the dark page, as hex: --shell-page resolves to rgb() with the tint.
+      const shellPageHex = () => {
+        const rgb =
+          decorate(() =>
+            getComputedStyle(document.documentElement).getPropertyValue("--shell-page"),
+          )?.match(/\d+/g) || [];
+        return rgb.length >= 3
+          ? `#${rgb
+              .slice(0, 3)
+              .map((v) => Number(v).toString(16).padStart(2, "0"))
+              .join("")}`
+          : "#101613";
+      };
       const syncShellTheme = (theme) => {
         const normalizedTheme = card._resolvedTheme(theme);
         document.documentElement.dataset.theme = normalizedTheme;
         document.documentElement.style.colorScheme = normalizedTheme;
         document
           .querySelector('meta[name="theme-color"]')
-          ?.setAttribute("content", normalizedTheme === "light" ? "#f4f1eb" : "#101613");
+          ?.setAttribute("content", normalizedTheme === "light" ? "#f4f1eb" : shellPageHex());
       };
       syncShellTheme(card._design.theme);
       // Theme "auto" follows the system color scheme live, including the browser chrome color.
@@ -239,6 +252,30 @@
       card.addEventListener("mealie-atelier-theme-change", (event) => {
         syncShellTheme(event.detail?.theme);
       });
+      // The page around the card takes the card's dark tint and accent (shell.css reads --at-t-*).
+      const syncShellPalette = (palette) => {
+        if (!palette) return;
+        const root = document.documentElement;
+        for (const name of [...root.style])
+          if (name.startsWith("--at-t-")) root.style.removeProperty(name);
+        const dark = palette.theme === "dark";
+        for (const declaration of String(palette.tint || "").split(";")) {
+          const [name, value] = declaration.split(":");
+          if (/^--at-t-[0-9a-f]{6}$/.test(name || "") && value) root.style.setProperty(name, value);
+        }
+        if (dark && /^#[0-9a-fA-F]{6}$/.test(palette.accent || ""))
+          root.style.setProperty("--at-shell-accent", palette.accent);
+        else root.style.removeProperty("--at-shell-accent");
+        if (dark)
+          document
+            .querySelector('meta[name="theme-color"]')
+            ?.setAttribute("content", shellPageHex());
+      };
+      // Decorative: a failing paint never stops the start.
+      decorate(() => syncShellPalette(card._palette));
+      card.addEventListener("mealie-atelier-palette-change", (event) =>
+        decorate(() => syncShellPalette(event.detail)),
+      );
       // Automatic theme follows the system color scheme live while the app is open.
       window.matchMedia?.("(prefers-color-scheme: light)")?.addEventListener?.("change", () => {
         if (card._design.theme === "auto") syncShellTheme("auto");

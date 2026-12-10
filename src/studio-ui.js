@@ -537,6 +537,7 @@ Object.assign(MealieAtelierCard.prototype, {
           "--at-surface",
           "--at-panel",
           "--at-panel2",
+          ...TINT_KEYS.map((key) => `--at-t-${key}`),
         ]) {
           const value = current.getPropertyValue(token);
           if (value) dlg.style.setProperty(token, value);

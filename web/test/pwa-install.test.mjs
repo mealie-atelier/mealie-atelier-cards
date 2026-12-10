@@ -77,12 +77,19 @@ test("every icon path in the manifest and index.html exists and is served by ser
   }
   // The shell paints #101613 first (dark default), so theme and splash color match it.
   const css = await readFile(new URL("../public/shell.css", import.meta.url), "utf8");
-  const dark = css.match(/--shell-page:\s*(#[0-9a-f]{6})/i)[1];
+  // --shell-page reads the accent tint with the brand color as its fallback.
+  const [r, g, b] = css
+    .match(/--shell-page:\s*rgb\(var\(--at-t-101613,\s*(\d+),\s*(\d+),\s*(\d+)\)\)/)
+    .slice(1)
+    .map(Number);
+  const dark = `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
   assert.equal(dark.toLowerCase(), "#101613");
   assert.equal(manifest.background_color.toLowerCase(), dark.toLowerCase());
   assert.equal(manifest.theme_color.toLowerCase(), dark.toLowerCase());
   assert.match(html, new RegExp(`<meta name="theme-color" content="${dark}"`, "i"));
-  assert.match(html, new RegExp(`normalizedTheme === "light" \\? "#f4f1eb" : "${dark}"`, "i"));
+  // Dark reads the tinted page color as hex; without a tint, or when that read fails, it is the brand dark.
+  assert.match(html, /normalizedTheme === "light"\s*\?\s*"#f4f1eb"\s*:\s*shellPageHex\(\)/);
+  assert.match(html, new RegExp(`: "${dark}";\\s*\\};\\s*const syncShellTheme`, "i"));
   assert.match(html, /href="\/favicon\.ico"[^>]*sizes="16x16 32x32 48x48"/);
   assert.doesNotMatch(html, /<title>[^<]*[—–]/);
   assert.doesNotMatch(JSON.stringify(manifest) + html, /#302632/i);

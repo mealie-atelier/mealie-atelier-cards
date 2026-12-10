@@ -1283,7 +1283,11 @@
   margin-top: 14px;
 }
 .atelier .nutri-header {
-  background: linear-gradient(120deg, rgba(157, 203, 178, 0.2), rgba(157, 203, 178, 0.035));
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--at-wash) 20%, transparent),
+    color-mix(in srgb, var(--at-wash) 3.5%, transparent)
+  );
   border: 1px solid var(--at-line);
   padding: 22px 25px;
   border-radius: 22px;
@@ -1373,8 +1377,8 @@
   white-space: nowrap;
 }
 .atelier .nutri-state.matched {
-  border-color: rgba(157, 203, 178, 0.45);
-  background: rgba(157, 203, 178, 0.1);
+  border-color: color-mix(in srgb, var(--at-wash) 45%, transparent);
+  background: color-mix(in srgb, var(--at-wash) 10%, transparent);
   color: var(--ds-brand-text);
 }
 .atelier .nutri-row-fields {
@@ -1415,7 +1419,7 @@
   padding: 10px 13px;
   color: var(--at-ink);
   font-size: 11px;
-  background: rgba(157, 203, 178, 0.08);
+  background: color-mix(in srgb, var(--at-wash) 8%, transparent);
 }
 .atelier .nutri-source small {
   display: block;

@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { tintCss } from "./tint-css.mjs";
 const folder = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = resolve(folder, "src/card-core.template.js");
 const destination = resolve(folder, "dist/mealie-atelier-cards.js");
@@ -25,6 +26,7 @@ const cssFiles = [
   "src/design-system/mobile-forms.css",
   "src/design-system/corners.css",
 ];
+const tintKeys = new Set();
 const content = cssFiles.map((file) => readFileSync(resolve(folder, file), "utf8").trim());
 const styleBegin = "const STYLE = `<style>\n";
 const styleEnd = "</style>`;";
@@ -55,9 +57,25 @@ const a = text.indexOf(styleBegin),
   b = text.indexOf(styleEnd, a);
 if (a < 0 || b < a) throw Error("Cannot locate theme block");
 // Explicit responsive adapters are source-controlled, not rewritten at build time.
-const css = content.join("\n\n");
+const css = tintCss(content.join("\n\n"), tintKeys);
 if (css.includes("</style") || css.includes("`")) throw Error("Unsafe CSS text");
 text = text.slice(0, a) + styleBegin + css + "\n" + text.slice(b);
+// The web app shell paints its page in the same tint: its variables join the list the card turns.
+for (const [, key] of readFileSync(resolve(folder, "web/public/shell.css"), "utf8").matchAll(
+  /--at-t-([0-9a-f]{6})/g,
+))
+  tintKeys.add(key);
+const tintSlot = "/* ATELIER_TINT */";
+if (!text.includes(tintSlot)) throw Error("Missing tint slot");
+text = text.replace(
+  tintSlot,
+  () =>
+    `${readFileSync(resolve(folder, "src/tint.mjs"), "utf8")
+      .replace(/^export /gm, "")
+      .trim()}\n` +
+    `/** Every tinted color the styles and the web app shell use, as RRGGBB keys of --at-t-*. */\n` +
+    `const TINT_KEYS = ${JSON.stringify([...tintKeys].sort())};`,
+);
 const i = text.indexOf(startMarker),
   j = text.indexOf(endMarker);
 if (i >= 0 && j > i) text = text.slice(0, i) + text.slice(j + endMarker.length);

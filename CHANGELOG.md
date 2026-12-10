@@ -4,6 +4,11 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ## [Unreleased]
 
+### Changed
+
+- Dark theme: the surfaces follow the accent color. Background, panels, sidebar, overlays, dialogs and the dark text on accent buttons used to stay green whatever accent was set; they now take the accent's hue at the same lightness and strength. The default sage looks exactly as before, a grey accent gives a neutral dark theme. The Week Dial mark, the printed pages and the light theme keep their colors. In the web app the page around the card, the status panel and the browser bar follow too.
+- The nutrition header and match badges and the sidebar glow use the configured accent instead of a fixed sage.
+
 ## [0.13.2] - 2026-11-29
 
 ### Security

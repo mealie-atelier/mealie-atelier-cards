@@ -143,6 +143,7 @@ const accentInk = (hex, mix = 0) => {
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   return 1.05 / (lum + 0.05) >= (lum + 0.05) / 0.0632 ? "#fffdfa" : "#12221b";
 };
+/* ATELIER_TINT */
 const imageOk = (v) =>
   typeof v === "string" &&
   (v.startsWith("/api/mealie_atelier/image/") ||
@@ -501,6 +502,40 @@ class MealieAtelierCard extends HTMLElement {
         languageBefore !== this._language)
     )
       this._render();
+  }
+  /**
+   * The dark theme tint for an accent: the --at-t-* declarations and a turn for the dark ink on
+   * accent fills. Cached per accent, since every render asks.
+   */
+  _tint(accent) {
+    if (this._tintCache?.accent === accent) return this._tintCache;
+    const css = tintDeclarations(accent, TINT_KEYS);
+    const shift = css ? tintShift(accent) : null;
+    const toHex = (rgb) =>
+      `#${rgb
+        .split(", ")
+        .map((v) => Number(v).toString(16).padStart(2, "0"))
+        .join("")}`;
+    const ink = (hex) =>
+      shift && hex === "#12221b" ? toHex(tintColor(hexToRgb(hex), shift)) : hex;
+    this._tintCache = { accent, css, ink };
+    return this._tintCache;
+  }
+  /** Tells the web app shell when the theme, accent or tint changed, so its page can follow. */
+  _announcePalette(theme, accent, css) {
+    const signature = `${theme}|${accent}|${css}`;
+    if (this._paletteSignature === signature) return;
+    this._paletteSignature = signature;
+    this._palette = { theme, accent, tint: css };
+    // Only the web app has a page to paint; Home Assistant draws its own around the card.
+    if (!this.hasAttribute?.("data-web-app")) return;
+    this.dispatchEvent(
+      new CustomEvent("mealie-atelier-palette-change", {
+        detail: this._palette,
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
   /** Resolves the configured theme ("auto" follows the Home Assistant light or dark mode). */
   _resolvedTheme(theme) {
@@ -1527,6 +1562,9 @@ class MealieAtelierCard extends HTMLElement {
         ? "#3e6b48"
         : configuredAccent;
     const rounded = d.radius === "small" ? "12px" : d.radius === "square" ? "6px" : "23px";
+    // In dark mode the surfaces take the accent's hue; the default sage keeps the brand green.
+    const tint = theme === "dark" ? this._tint(accent) : { css: "", ink: (hex) => hex };
+    this._announcePalette(theme, accent, tint.css);
     const viewChanged = this._lastRenderedView !== this._view;
     const themeChanged = this._lastRenderedTheme && this._lastRenderedTheme !== theme;
     const modalChanged = this._lastRenderedModal !== this._modal;
@@ -1602,7 +1640,7 @@ class MealieAtelierCard extends HTMLElement {
     // navigation can fill the screen. Home Assistant renders no slot at all.
     const webAppSlot = (name) =>
       this.hasAttribute?.("data-web-app") ? `<slot name="${name}"></slot>` : "";
-    const markup = `<ha-card><div lang="${esc(this._locale)}" class="atelier ${theme} ${d.density === "compact" ? "compact" : "comfortable"} motion-${motion} provider-${this._providerActive === "home_assistant" ? "home-assistant" : "atelier"} ${d.kiosk_mode === true ? "kiosk" : ""} ${this._layout === "panel" ? "panel" : ""}" style="--at-accent:${accent};--at-accent-ink:${accentInk(accent)};--at-brand-ink:${accentInk(accent, 0.12)};--at-radius:${rounded}"><div class="shell ${this._config.mode === "dashboard" ? "" : "single"}">
+    const markup = `<ha-card><div lang="${esc(this._locale)}" class="atelier ${theme} ${d.density === "compact" ? "compact" : "comfortable"} motion-${motion} provider-${this._providerActive === "home_assistant" ? "home-assistant" : "atelier"} ${d.kiosk_mode === true ? "kiosk" : ""} ${this._layout === "panel" ? "panel" : ""}" style="--at-accent:${accent};--at-accent-ink:${tint.ink(accentInk(accent))};--at-brand-ink:${tint.ink(accentInk(accent, 0.12))};--at-radius:${rounded};--at-wash:${configuredAccent};${tint.css}"><div class="shell ${this._config.mode === "dashboard" ? "" : "single"}">
       ${this._config.mode === "dashboard" ? this._nav() : ""}<main class="main">${webAppSlot("status")}${this._topbar()}
       ${this._error ? `<div class="notice error is-spaced" role="alert">${icon("bolt", 17)}<span>${esc(this._error)}</span>${this._setupMissing ? `<span class="setup-hint">${esc(this.t("uiSetupMissingHint"))} <a href="/config/integrations">${esc(this.t("uiOpenIntegrations"))}</a></span>` : ""}<button class="btn tiny" data-action="refresh">${esc(this.t(this._setupMissing ? "uiCheckAgain" : "retry"))}</button></div>` : ""}
       ${this._status && this._providerActive !== "home_assistant" && this._noWriteGrant ? `<div class="notice is-spaced" role="status">${icon("leaf", 16)} <strong>${esc(this._noWriteGrantText)}</strong></div>` : this._status && (this._statusEntry || this._providerActive === "home_assistant") && !this._error && !this._setupMissing && !this._permissions.can_write && !this._previewOnly() ? `<div class="notice is-spaced ${this._providerActive === "home_assistant" ? "is-provider-notice" : ""}" role="status">${icon("leaf", 16)} <strong>${esc(this._providerActive === "home_assistant" ? this.t("uiMealieReadOnly") : this.t("readOnly"))}</strong>${this._providerActive === "home_assistant" ? `<span class="provider-copy">${esc(this.t("uiRecipesCookingPhotosAndEditsNeedAtelierBridge"))}</span>` : ` ${esc(this.t("readOnlyHint"))}`}</div>` : ""}

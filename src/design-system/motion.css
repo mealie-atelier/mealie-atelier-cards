@@ -207,7 +207,11 @@
 }
 .atelier .sidebar {
   background-image:
-    radial-gradient(ellipse 120% 32% at 45% -3%, rgba(150, 200, 167, 0.095), transparent),
+    radial-gradient(
+      ellipse 120% 32% at 45% -3%,
+      color-mix(in srgb, var(--at-wash) 9.5%, transparent),
+      transparent
+    ),
     linear-gradient(180deg, #131c17, #101715 72%, #0d1512);
 }
 .atelier.light .sidebar {

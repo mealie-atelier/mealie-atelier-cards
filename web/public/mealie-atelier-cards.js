@@ -143,6 +143,95 @@ const accentInk = (hex, mix = 0) => {
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   return 1.05 / (lum + 0.05) >= (lum + 0.05) / 0.0632 ? "#fffdfa" : "#12221b";
 };
+// Dark theme tint: the dark surfaces carry a faint hue. With the default sage accent that hue is the
+// brand's green; with any other accent the same palette turns to the accent's hue, so a card set to
+// periwinkle is not blue on green. Shared by the build (which finds the tinted colors) and the bundle
+// (which turns them at runtime). Pure functions, no DOM.
+
+/** The default accent; its OKLCH hue is the reference every tinted color is turned from. */
+const TINT_REFERENCE = "#9dcbb2";
+
+const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const toGamma = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+
+/** sRGB bytes to OKLCH [L, C, h in degrees]. */
+function rgbToOklch([r, g, b]) {
+  const [lr, lg, lb] = [r, g, b].map((v) => toLinear(v / 255));
+  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
+  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
+  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return [L, Math.hypot(A, B), ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360];
+}
+
+/** OKLCH to linear sRGB, unclamped (values outside 0..1 are out of gamut). */
+function oklchToLinear([L, C, h]) {
+  const A = C * Math.cos((h * Math.PI) / 180);
+  const B = C * Math.sin((h * Math.PI) / 180);
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+}
+
+/** OKLCH to sRGB bytes; chroma is reduced until the color fits sRGB, lightness and hue stay. */
+function oklchToRgb([L, C, h]) {
+  let chroma = C;
+  let lin = oklchToLinear([L, chroma, h]);
+  for (let i = 0; i < 24 && lin.some((v) => v < -1e-4 || v > 1 + 1e-4); i += 1) {
+    chroma *= 0.9;
+    lin = oklchToLinear([L, chroma, h]);
+  }
+  return lin.map((v) =>
+    Math.round(Math.min(1, Math.max(0, toGamma(Math.min(1, Math.max(0, v))))) * 255),
+  );
+}
+
+const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+/**
+ * A color belongs to the green tint when it is faintly to clearly green or teal: these are the dark
+ * surfaces, lines, overlays and muted inks. Saturated or other hues (food, warnings) are not.
+ */
+function isTintColor(rgb) {
+  const [, C, h] = rgbToOklch(rgb);
+  return C > 0.006 && C < 0.09 && h > 105 && h < 200;
+}
+
+/**
+ * The tint for an accent: the hue turn from the reference and how much of the chroma survives.
+ * A muted accent (a grey, a stone) gives an almost neutral dark theme; the brand sage changes nothing.
+ */
+function tintShift(accentHex) {
+  const [, refC, refH] = rgbToOklch(hexToRgb(TINT_REFERENCE));
+  const [, C, h] = rgbToOklch(hexToRgb(accentHex));
+  const turn = h - refH;
+  // Below the reference chroma the tint fades with the accent; above it, it stays as it is.
+  const keep = Math.min(1, C / refC);
+  return { turn, keep };
+}
+
+/** Turns one tinted color to the accent's hue. Returns "r, g, b". */
+function tintColor(rgb, shift) {
+  const [L, C, h] = rgbToOklch(rgb);
+  return oklchToRgb([L, C * shift.keep, (h + shift.turn + 360) % 360]).join(", ");
+}
+
+/** CSS declarations that turn every tinted color, or "" for the reference accent. */
+function tintDeclarations(accentHex, keys) {
+  if (!/^#[0-9a-fA-F]{6}$/.test(accentHex || "")) return "";
+  if (accentHex.toLowerCase() === TINT_REFERENCE) return "";
+  const shift = tintShift(accentHex);
+  return keys.map((key) => `--at-t-${key}:${tintColor(hexToRgb(`#${key}`), shift)};`).join("");
+}
+/** Every tinted color the styles and the web app shell use, as RRGGBB keys of --at-t-*. */
+const TINT_KEYS = ["010e09","020704","020905","020a07","030a07","030c08","050d0a","07100d","080d0c","08100b","09130e","0a130d","0a140e","0b140f","0c1510","0d1512","0d1711","0d1812","101612","101613","101715","101b14","101c15","111613","111815","112019","121c17","12221b","12231e","12251b","131c17","14201a","152018","15281e","171d17","172927","1a2824","1b241e","20332a","222d2d","22362e","24382e","243a34","263027","26382e","28332b","294337","2a372d","304237","304d40","324236","345642","385849","415b50","485a40","4c6254","5b6f54","66734f","67775b","76744a","788f66","87a293","8a8863","96a5a3","a5aca3","afc2b6","b5c6bd","bccfc7","bdc9bf","cae2d1","cdebd8","d2dac8","d4dacb","d8ecd9","e6eddc","e8f1ec","eaf0eb","ebf7ee","edf5ee"];
 const imageOk = (v) =>
   typeof v === "string" &&
   (v.startsWith("/api/mealie_atelier/image/") ||
@@ -274,11 +363,11 @@ const STYLE = `<style>
 :host {
   display: block;
   --at-surface: #111a1d;
-  --at-ink: #eaf0eb;
-  --at-sub: #96a5a3;
+  --at-ink: rgb(var(--at-t-eaf0eb, 234, 240, 235));
+  --at-sub: rgb(var(--at-t-96a5a3, 150, 165, 163));
   --at-panel: #1c2728;
-  --at-panel2: #222d2d;
-  --at-line: rgba(235, 247, 238, 0.1);
+  --at-panel2: rgb(var(--at-t-222d2d, 34, 45, 45));
+  --at-line: rgba(var(--at-t-ebf7ee, 235, 247, 238), 0.1);
   --at-shadow: 0 22px 70px rgba(4, 12, 17, 0.28);
   --at-radius: 23px;
   --at-accent: #9dcbb2;
@@ -617,14 +706,14 @@ ha-card {
       color-mix(in srgb, var(--at-accent) 27%, transparent),
       transparent 38%
     ),
-    linear-gradient(123deg, #243a34, #172927 66%, #12231e);
+    linear-gradient(123deg, rgb(var(--at-t-243a34, 36, 58, 52)), rgb(var(--at-t-172927, 23, 41, 39)) 66%, rgb(var(--at-t-12231e, 18, 35, 30)));
   padding: 27px 28px;
   min-height: 228px;
   display: flex;
   position: relative;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #edf5ee;
+  color: rgb(var(--at-t-edf5ee, 237, 245, 238));
 }
 .atelier .hero .hero-copy {
   position: relative;
@@ -637,11 +726,11 @@ ha-card {
   gap: 11px;
 }
 .atelier .hero .eyebrow {
-  color: #cdebd8;
+  color: rgb(var(--at-t-cdebd8, 205, 235, 216));
   text-transform: uppercase;
   text-shadow:
-    0 1px 3px rgba(20, 32, 26, 0.7),
-    0 1px 14px rgba(20, 32, 26, 0.6);
+    0 1px 3px rgba(var(--at-t-14201a, 20, 32, 26), 0.7),
+    0 1px 14px rgba(var(--at-t-14201a, 20, 32, 26), 0.6);
 }
 .atelier .hero h2 {
   font-size: clamp(22px, 2.7vw, 35px);
@@ -650,7 +739,7 @@ ha-card {
   line-height: 1.12;
 }
 .atelier .hero p {
-  color: #bccfc7;
+  color: rgb(var(--at-t-bccfc7, 188, 207, 199));
   font-size: 12px;
   line-height: 1.5;
 }
@@ -837,7 +926,7 @@ ha-card {
   place-items: center;
   overflow: hidden;
   position: relative;
-  background: linear-gradient(120deg, #415b50, #66734f);
+  background: linear-gradient(120deg, rgb(var(--at-t-415b50, 65, 91, 80)), rgb(var(--at-t-66734f, 102, 115, 79)));
 }
 .atelier .tile-image.tint1 {
   background: linear-gradient(115deg, #7b625d, #8a5f4d);
@@ -846,7 +935,7 @@ ha-card {
   background: linear-gradient(115deg, #556273, #5f6d78);
 }
 .atelier .tile-image.tint3 {
-  background: linear-gradient(115deg, #5b6f54, #76744a);
+  background: linear-gradient(115deg, rgb(var(--at-t-5b6f54, 91, 111, 84)), rgb(var(--at-t-76744a, 118, 116, 74)));
 }
 .atelier .tile-image img {
   height: 100%;
@@ -911,8 +1000,8 @@ ha-card {
   position: absolute;
   left: 10px;
   top: 10px;
-  background: #112019cc;
-  color: #d8ecd9;
+  background: rgba(var(--at-t-112019, 17, 32, 25), 0.8);
+  color: rgb(var(--at-t-d8ecd9, 216, 236, 217));
   backdrop-filter: blur(8px);
 }
 .atelier .week-grid {
@@ -1105,7 +1194,7 @@ ha-card {
 .atelier .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: #080d0cbd;
+  background: rgba(var(--at-t-080d0c, 8, 13, 12), 0.741);
   z-index: 80;
   display: flex;
   justify-content: center;
@@ -1149,7 +1238,7 @@ ha-card {
 }
 .atelier .modal-hero {
   height: 230px;
-  background: linear-gradient(120deg, #304d40, #788f66);
+  background: linear-gradient(120deg, rgb(var(--at-t-304d40, 48, 77, 64)), rgb(var(--at-t-788f66, 120, 143, 102)));
   display: grid;
   place-items: center;
   font-size: 82px;
@@ -1930,7 +2019,7 @@ ha-card {
   grid-template-columns: 212px minmax(0, 1fr);
 }
 .atelier .sidebar {
-  background: linear-gradient(180deg, #131c17, #111815 55%, #101612);
+  background: linear-gradient(180deg, rgb(var(--at-t-131c17, 19, 28, 23)), rgb(var(--at-t-111815, 17, 24, 21)) 55%, rgb(var(--at-t-101612, 16, 22, 18)));
   padding: 35px 19px;
   min-height: 900px;
 }
@@ -2060,7 +2149,7 @@ ha-card {
   height: 345px;
   min-height: 345px;
   padding: 40px 47px;
-  background: #28332b;
+  background: rgb(var(--at-t-28332b, 40, 51, 43));
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 22px;
   isolation: isolate;
@@ -2083,10 +2172,10 @@ ha-card {
   pointer-events: none;
   background: linear-gradient(
     90deg,
-    rgba(13, 23, 17, 0.97) 0%,
-    rgba(16, 27, 20, 0.93) 35%,
-    rgba(13, 24, 18, 0.54) 60%,
-    rgba(11, 20, 15, 0.06) 100%
+    rgba(var(--at-t-0d1711, 13, 23, 17), 0.97) 0%,
+    rgba(var(--at-t-101b14, 16, 27, 20), 0.93) 35%,
+    rgba(var(--at-t-0d1812, 13, 24, 18), 0.54) 60%,
+    rgba(var(--at-t-0b140f, 11, 20, 15), 0.06) 100%
   );
 }
 .atelier .hero .hero-copy {
@@ -2105,11 +2194,11 @@ ha-card {
   text-wrap: balance;
 }
 .atelier .hero .eyebrow {
-  text-shadow: 0 1px 10px rgba(8, 16, 11, 0.85);
+  text-shadow: 0 1px 10px rgba(var(--at-t-08100b, 8, 16, 11), 0.85);
 }
 .atelier .hero p {
   font-size: 12px;
-  color: #d4dacb;
+  color: rgb(var(--at-t-d4dacb, 212, 218, 203));
   letter-spacing: 1.2px;
   text-transform: uppercase;
 }
@@ -2223,7 +2312,7 @@ ha-card {
   aspect-ratio: var(--at-tile-ratio, 4/5);
   border-radius: 14px;
   overflow: hidden;
-  background: var(--ds-photo-fallback, linear-gradient(145deg, #304237, #67775b));
+  background: var(--ds-photo-fallback, linear-gradient(145deg, rgb(var(--at-t-304237, 48, 66, 55)), rgb(var(--at-t-67775b, 103, 119, 91))));
 }
 .atelier .tile-image img {
   object-fit: cover;
@@ -2242,7 +2331,7 @@ ha-card {
   position: absolute;
   z-index: 1;
   inset: 40% 0 0;
-  background: linear-gradient(180deg, transparent, rgba(12, 21, 16, 0.45));
+  background: linear-gradient(180deg, transparent, rgba(var(--at-t-0c1510, 12, 21, 16), 0.45));
   pointer-events: none;
 }
 .atelier .tile-image:has(img) .placeholder {
@@ -2291,7 +2380,7 @@ ha-card {
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(20, 32, 26, 0.7);
+  background: rgba(var(--at-t-14201a, 20, 32, 26), 0.7);
   text-shadow: 0 1px 4px #0009;
 }
 .atelier .tile-body {
@@ -2395,7 +2484,7 @@ ha-card {
   gap: 18px;
 }
 .atelier .modal-backdrop {
-  background: rgba(2, 7, 4, 0.82);
+  background: rgba(var(--at-t-020704, 2, 7, 4), 0.82);
   backdrop-filter: blur(13px);
 }
 .atelier .modal {
@@ -2414,7 +2503,7 @@ ha-card {
   z-index: 5;
   right: 20px;
   top: 20px;
-  background: rgba(23, 29, 23, 0.8);
+  background: rgba(var(--at-t-171d17, 23, 29, 23), 0.8);
   color: #fbfaf2;
   border: 1px solid #ffffff3b;
   backdrop-filter: blur(8px);
@@ -2425,8 +2514,8 @@ ha-card {
   position: relative;
   border-radius: 0;
   overflow: hidden;
-  background: linear-gradient(135deg, #324236, #8a8863);
-  color: #d2dac8;
+  background: linear-gradient(135deg, rgb(var(--at-t-324236, 50, 66, 54)), rgb(var(--at-t-8a8863, 138, 136, 99)));
+  color: rgb(var(--at-t-d2dac8, 210, 218, 200));
 }
 .atelier .modal-hero img {
   width: 100%;
@@ -2439,7 +2528,7 @@ ha-card {
   content: "";
   position: absolute;
   inset: 65% 0 0;
-  background: linear-gradient(transparent, rgba(9, 19, 14, 0.5));
+  background: linear-gradient(transparent, rgba(var(--at-t-09130e, 9, 19, 14), 0.5));
   pointer-events: none;
 }
 .atelier .modal .modal-content > h2 {
@@ -2512,7 +2601,7 @@ ha-card {
   position: relative;
   min-height: 590px;
   overflow: hidden;
-  background: radial-gradient(circle at 30% 40%, #485a40, #152018);
+  background: radial-gradient(circle at 30% 40%, rgb(var(--at-t-485a40, 72, 90, 64)), rgb(var(--at-t-152018, 21, 32, 24)));
 }
 .atelier .cook-visual img {
   position: absolute;
@@ -2536,7 +2625,7 @@ ha-card {
   content: "";
   position: absolute;
   inset: 35% 0 0;
-  background: linear-gradient(transparent, rgba(10, 19, 13, 0.7));
+  background: linear-gradient(transparent, rgba(var(--at-t-0a130d, 10, 19, 13), 0.7));
   pointer-events: none;
 }
 .atelier .cook-visual .cook-brand {
@@ -2779,9 +2868,9 @@ ha-card {
   .atelier .hero:after {
     background: linear-gradient(
       0deg,
-      rgba(10, 20, 14, 0.95) 0%,
-      rgba(10, 20, 14, 0.53) 60%,
-      rgba(10, 20, 14, 0.11) 100%
+      rgba(var(--at-t-0a140e, 10, 20, 14), 0.95) 0%,
+      rgba(var(--at-t-0a140e, 10, 20, 14), 0.53) 60%,
+      rgba(var(--at-t-0a140e, 10, 20, 14), 0.11) 100%
     );
   }
   .atelier .hero .hero-food {
@@ -3202,7 +3291,11 @@ ha-card {
   margin-top: 14px;
 }
 .atelier .nutri-header {
-  background: linear-gradient(120deg, rgba(157, 203, 178, 0.2), rgba(157, 203, 178, 0.035));
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--at-wash) 20%, transparent),
+    color-mix(in srgb, var(--at-wash) 3.5%, transparent)
+  );
   border: 1px solid var(--at-line);
   padding: 22px 25px;
   border-radius: 22px;
@@ -3292,8 +3385,8 @@ ha-card {
   white-space: nowrap;
 }
 .atelier .nutri-state.matched {
-  border-color: rgba(157, 203, 178, 0.45);
-  background: rgba(157, 203, 178, 0.1);
+  border-color: color-mix(in srgb, var(--at-wash) 45%, transparent);
+  background: color-mix(in srgb, var(--at-wash) 10%, transparent);
   color: var(--ds-brand-text);
 }
 .atelier .nutri-row-fields {
@@ -3334,7 +3427,7 @@ ha-card {
   padding: 10px 13px;
   color: var(--at-ink);
   font-size: 11px;
-  background: rgba(157, 203, 178, 0.08);
+  background: color-mix(in srgb, var(--at-wash) 8%, transparent);
 }
 .atelier .nutri-source small {
   display: block;
@@ -4304,15 +4397,19 @@ ha-card {
   );
   box-shadow:
     inset 2px 0 0 var(--at-accent),
-    0 8px 20px rgba(1, 14, 9, 0.12);
+    0 8px 20px rgba(var(--at-t-010e09, 1, 14, 9), 0.12);
 }
 .atelier .nav button.active svg {
   color: var(--ds-brand-text);
 }
 .atelier .sidebar {
   background-image:
-    radial-gradient(ellipse 120% 32% at 45% -3%, rgba(150, 200, 167, 0.095), transparent),
-    linear-gradient(180deg, #131c17, #101715 72%, #0d1512);
+    radial-gradient(
+      ellipse 120% 32% at 45% -3%,
+      color-mix(in srgb, var(--at-wash) 9.5%, transparent),
+      transparent
+    ),
+    linear-gradient(180deg, rgb(var(--at-t-131c17, 19, 28, 23)), rgb(var(--at-t-101715, 16, 23, 21)) 72%, rgb(var(--at-t-0d1512, 13, 21, 18)));
 }
 .atelier.light .sidebar {
   background-image: linear-gradient(180deg, var(--ds-sidebar-start), var(--ds-sidebar-end));
@@ -4519,11 +4616,11 @@ ha-card {
 }
 .atelier .hero {
   transition: box-shadow var(--at-medium);
-  box-shadow: 0 16px 48px rgba(3, 12, 8, 0.22);
+  box-shadow: 0 16px 48px rgba(var(--at-t-030c08, 3, 12, 8), 0.22);
 }
 .atelier .hero:focus-within,
 .atelier .hero:hover {
-  box-shadow: 0 24px 65px rgba(3, 12, 8, 0.3);
+  box-shadow: 0 24px 65px rgba(var(--at-t-030c08, 3, 12, 8), 0.3);
 }
 .atelier .hero .hero-food {
   transition:
@@ -4551,14 +4648,14 @@ ha-card {
 }
 .atelier .tile-image {
   transition: box-shadow var(--at-medium);
-  background: #26382e;
+  background: rgb(var(--at-t-26382e, 38, 56, 46));
 }
 .atelier .tile-image:after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(180deg, transparent 55%, rgba(7, 16, 13, 0.23));
+  background: linear-gradient(180deg, transparent 55%, rgba(var(--at-t-07100d, 7, 16, 13), 0.23));
 }
 .atelier .tile-image img {
   transition:
@@ -4617,7 +4714,7 @@ ha-card {
   text-decoration-thickness: 1px;
 }
 .atelier .modal-backdrop {
-  background: rgba(5, 13, 10, 0.74);
+  background: rgba(var(--at-t-050d0a, 5, 13, 10), 0.74);
   backdrop-filter: blur(12px) saturate(0.78);
   animation: at-backdrop-in var(--ds-motion-base) var(--at-ease) both;
 }
@@ -5527,10 +5624,10 @@ ha-card {
 
 /* A first-class, accessible replacement for browser alerts, prompts and confirms. */
 .at-premium-dialog {
-  border: 1px solid var(--at-line, #4c6254);
+  border: 1px solid var(--at-line, rgb(var(--at-t-4c6254, 76, 98, 84)));
   border-radius: 23px;
   color: var(--at-ink, #f5f2ea);
-  background: var(--at-surface, #121c17);
+  background: var(--at-surface, rgb(var(--at-t-121c17, 18, 28, 23)));
   box-shadow: 0 30px 110px rgba(0, 0, 0, 0.48);
   width: min(490px, calc(100vw - 30px));
   max-height: min(85dvh, 680px);
@@ -5539,7 +5636,7 @@ ha-card {
   animation: at-dialog-enter var(--ds-motion-enter) var(--ds-motion-spring) both;
 }
 .at-premium-dialog::backdrop {
-  background: rgba(3, 10, 7, 0.7);
+  background: rgba(var(--at-t-030a07, 3, 10, 7), 0.7);
   backdrop-filter: blur(5px);
 }
 .at-premium-dialog .at-dialog-panel {
@@ -5559,7 +5656,7 @@ ha-card {
   margin: 0;
 }
 .at-premium-dialog p {
-  color: var(--at-sub, #b5c6bd);
+  color: var(--at-sub, rgb(var(--at-t-b5c6bd, 181, 198, 189)));
   line-height: 1.6;
   margin: 0;
   white-space: normal;
@@ -5575,11 +5672,11 @@ ha-card {
   margin-top: 8px;
 }
 .at-premium-dialog .at-prompt-input {
-  border: 1px solid var(--at-line, #4c6254);
+  border: 1px solid var(--at-line, rgb(var(--at-t-4c6254, 76, 98, 84)));
   border-radius: 12px;
   min-height: 48px;
   width: 100%;
-  background: var(--at-panel, #20332a);
+  background: var(--at-panel, rgb(var(--at-t-20332a, 32, 51, 42)));
   color: inherit;
   padding: 11px 13px;
   font-size: 16px;
@@ -5635,8 +5732,8 @@ ha-card {
   font-size: 13px;
   font-weight: 750;
   min-height: 46px;
-  border: 1px solid var(--at-line, #385849);
-  background: var(--at-panel, #24382e);
+  border: 1px solid var(--at-line, rgb(var(--at-t-385849, 56, 88, 73)));
+  background: var(--at-panel, rgb(var(--at-t-24382e, 36, 56, 46)));
   border-radius: 30px;
   color: var(--at-ink, #f5f2ea);
   padding: 12px 19px;
@@ -5648,7 +5745,7 @@ ha-card {
 .at-premium-dialog .btn.primary {
   background: var(--at-accent, #a2cdb3);
   border-color: var(--at-accent, #a2cdb3);
-  color: var(--at-accent-ink, #101c15);
+  color: var(--at-accent-ink, rgb(var(--at-t-101c15, 16, 28, 21)));
 }
 .at-premium-dialog .btn:active {
   transform: scale(0.98);
@@ -5936,9 +6033,9 @@ ha-card {
   .atelier .hero:after {
     background: linear-gradient(
       0deg,
-      rgba(10, 20, 14, 0.95) 0%,
-      rgba(10, 20, 14, 0.74) 60%,
-      rgba(10, 20, 14, 0.5) 100%
+      rgba(var(--at-t-0a140e, 10, 20, 14), 0.95) 0%,
+      rgba(var(--at-t-0a140e, 10, 20, 14), 0.74) 60%,
+      rgba(var(--at-t-0a140e, 10, 20, 14), 0.5) 100%
     );
   }
   .atelier .hero .hero-food {
@@ -6651,17 +6748,17 @@ ha-card {
   --ds-transition: var(--ds-motion-base) var(--ds-motion-ease);
 }
 .atelier {
-  --at-surface: #111613;
+  --at-surface: rgb(var(--at-t-111613, 17, 22, 19));
   --at-ink: #f3f0e8;
-  --at-sub: #a5aca3;
-  --at-panel: #1b241e;
+  --at-sub: rgb(var(--at-t-a5aca3, 165, 172, 163));
+  --at-panel: rgb(var(--at-t-1b241e, 27, 36, 30));
   --at-danger: #f6b6a4;
-  --at-panel2: #263027;
-  --at-line: rgba(230, 237, 220, 0.12);
-  --at-shadow: 0 30px 85px rgba(2, 9, 5, 0.3);
-  --ds-sidebar-start: #131c17;
-  --ds-sidebar-end: #101612;
-  --ds-shell-elevation: 0 12px 30px rgba(2, 10, 7, 0.1);
+  --at-panel2: rgb(var(--at-t-263027, 38, 48, 39));
+  --at-line: rgba(var(--at-t-e6eddc, 230, 237, 220), 0.12);
+  --at-shadow: 0 30px 85px rgba(var(--at-t-020905, 2, 9, 5), 0.3);
+  --ds-sidebar-start: rgb(var(--at-t-131c17, 19, 28, 23));
+  --ds-sidebar-end: rgb(var(--at-t-101612, 16, 22, 18));
+  --ds-shell-elevation: 0 12px 30px rgba(var(--at-t-020a07, 2, 10, 7), 0.1);
   --ds-background: var(--at-surface);
   --ds-surface: var(--at-panel);
   --ds-surface-raised: var(--at-panel2);
@@ -6670,9 +6767,9 @@ ha-card {
   --ds-border: var(--at-line);
   --ds-brand: var(--at-accent);
   --ds-brand-text: var(--ds-brand);
-  --ds-brand-foreground: var(--at-accent-ink, #12221b);
+  --ds-brand-foreground: var(--at-accent-ink, rgb(var(--at-t-12221b, 18, 34, 27)));
   --ds-ring: color-mix(in srgb, var(--at-accent) 55%, white);
-  --ds-photo-fallback: linear-gradient(145deg, #304237, #67775b);
+  --ds-photo-fallback: linear-gradient(145deg, rgb(var(--at-t-304237, 48, 66, 55)), rgb(var(--at-t-67775b, 103, 119, 91)));
   --at-gap: var(--ds-grid-gap);
   --at-pad: var(--ds-page-gutter);
   font-size: var(--ds-font-md);
@@ -8145,7 +8242,7 @@ ha-card {
 :host {
   --ds-check-size: 22px;
   --ds-check-target: 44px;
-  --ds-check-ink: #12251b;
+  --ds-check-ink: rgb(var(--at-t-12251b, 18, 37, 27));
 }
 .atelier {
   --ds-check-ink: var(--ds-brand-foreground);
@@ -8527,7 +8624,7 @@ ha-card {
   left: 16px;
   width: 11px;
   height: 7px;
-  border: solid #15281e;
+  border: solid rgb(var(--at-t-15281e, 21, 40, 30));
   border-width: 0 0 2.5px 2.5px;
   transform: rotate(-45deg);
 }
@@ -8693,7 +8790,7 @@ ha-card {
   --ds-text-sm: 14px;
   --ds-text-body: 15px;
   --ds-text-lead: 17px;
-  --ds-ink-soft: #bdc9bf;
+  --ds-ink-soft: rgb(var(--at-t-bdc9bf, 189, 201, 191));
   --ds-control-radius: 13px;
   --ds-hover-time: var(--ds-motion-base);
   --ds-dialog-edge: clamp(18px, 3cqi, 40px);
@@ -9078,7 +9175,7 @@ ha-card {
   }
 }
 .atelier .btn.primary {
-  color: var(--ds-brand-foreground, #12221b);
+  color: var(--ds-brand-foreground, rgb(var(--at-t-12221b, 18, 34, 27)));
   font-weight: 770;
   box-shadow: 0 8px 21px color-mix(in srgb, var(--ds-brand) 13%, transparent);
 }
@@ -12361,14 +12458,14 @@ ha-card {
    button paints its tile on ::after (later in tree order, same layer) and keeps its own background transparent. */
 .atelier .modal.modal > .modal-close,
 .atelier .modal.modal > .modal-close:is(:hover, :active):not(:disabled) {
-  --at-close-tile: rgba(23, 29, 23, 0.8);
+  --at-close-tile: rgba(var(--at-t-171d17, 23, 29, 23), 0.8);
   --at-close-edge: #ffffff3b;
   background: transparent;
   border-color: transparent;
   backdrop-filter: none;
 }
 .atelier .modal.modal > .modal-close:is(:hover, :active):not(:disabled) {
-  --at-close-tile: rgba(23, 29, 23, 0.92);
+  --at-close-tile: rgba(var(--at-t-171d17, 23, 29, 23), 0.92);
   color: #fbfaf2;
 }
 .atelier .modal.modal.sync-modal > .modal-close,
@@ -14508,7 +14605,7 @@ ha-card {
     z-index: 80;
     display: flex;
     align-items: flex-end;
-    background: #080d0cbd;
+    background: rgba(var(--at-t-080d0c, 8, 13, 12), 0.741);
   }
   .atelier .book-sheet[popover] {
     margin: 0;
@@ -15474,6 +15571,40 @@ class MealieAtelierCard extends HTMLElement {
         languageBefore !== this._language)
     )
       this._render();
+  }
+  /**
+   * The dark theme tint for an accent: the --at-t-* declarations and a turn for the dark ink on
+   * accent fills. Cached per accent, since every render asks.
+   */
+  _tint(accent) {
+    if (this._tintCache?.accent === accent) return this._tintCache;
+    const css = tintDeclarations(accent, TINT_KEYS);
+    const shift = css ? tintShift(accent) : null;
+    const toHex = (rgb) =>
+      `#${rgb
+        .split(", ")
+        .map((v) => Number(v).toString(16).padStart(2, "0"))
+        .join("")}`;
+    const ink = (hex) =>
+      shift && hex === "#12221b" ? toHex(tintColor(hexToRgb(hex), shift)) : hex;
+    this._tintCache = { accent, css, ink };
+    return this._tintCache;
+  }
+  /** Tells the web app shell when the theme, accent or tint changed, so its page can follow. */
+  _announcePalette(theme, accent, css) {
+    const signature = `${theme}|${accent}|${css}`;
+    if (this._paletteSignature === signature) return;
+    this._paletteSignature = signature;
+    this._palette = { theme, accent, tint: css };
+    // Only the web app has a page to paint; Home Assistant draws its own around the card.
+    if (!this.hasAttribute?.("data-web-app")) return;
+    this.dispatchEvent(
+      new CustomEvent("mealie-atelier-palette-change", {
+        detail: this._palette,
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
   /** Resolves the configured theme ("auto" follows the Home Assistant light or dark mode). */
   _resolvedTheme(theme) {
@@ -16500,6 +16631,9 @@ class MealieAtelierCard extends HTMLElement {
         ? "#3e6b48"
         : configuredAccent;
     const rounded = d.radius === "small" ? "12px" : d.radius === "square" ? "6px" : "23px";
+    // In dark mode the surfaces take the accent's hue; the default sage keeps the brand green.
+    const tint = theme === "dark" ? this._tint(accent) : { css: "", ink: (hex) => hex };
+    this._announcePalette(theme, accent, tint.css);
     const viewChanged = this._lastRenderedView !== this._view;
     const themeChanged = this._lastRenderedTheme && this._lastRenderedTheme !== theme;
     const modalChanged = this._lastRenderedModal !== this._modal;
@@ -16575,7 +16709,7 @@ class MealieAtelierCard extends HTMLElement {
     // navigation can fill the screen. Home Assistant renders no slot at all.
     const webAppSlot = (name) =>
       this.hasAttribute?.("data-web-app") ? `<slot name="${name}"></slot>` : "";
-    const markup = `<ha-card><div lang="${esc(this._locale)}" class="atelier ${theme} ${d.density === "compact" ? "compact" : "comfortable"} motion-${motion} provider-${this._providerActive === "home_assistant" ? "home-assistant" : "atelier"} ${d.kiosk_mode === true ? "kiosk" : ""} ${this._layout === "panel" ? "panel" : ""}" style="--at-accent:${accent};--at-accent-ink:${accentInk(accent)};--at-brand-ink:${accentInk(accent, 0.12)};--at-radius:${rounded}"><div class="shell ${this._config.mode === "dashboard" ? "" : "single"}">
+    const markup = `<ha-card><div lang="${esc(this._locale)}" class="atelier ${theme} ${d.density === "compact" ? "compact" : "comfortable"} motion-${motion} provider-${this._providerActive === "home_assistant" ? "home-assistant" : "atelier"} ${d.kiosk_mode === true ? "kiosk" : ""} ${this._layout === "panel" ? "panel" : ""}" style="--at-accent:${accent};--at-accent-ink:${tint.ink(accentInk(accent))};--at-brand-ink:${tint.ink(accentInk(accent, 0.12))};--at-radius:${rounded};--at-wash:${configuredAccent};${tint.css}"><div class="shell ${this._config.mode === "dashboard" ? "" : "single"}">
       ${this._config.mode === "dashboard" ? this._nav() : ""}<main class="main">${webAppSlot("status")}${this._topbar()}
       ${this._error ? `<div class="notice error is-spaced" role="alert">${icon("bolt", 17)}<span>${esc(this._error)}</span>${this._setupMissing ? `<span class="setup-hint">${esc(this.t("uiSetupMissingHint"))} <a href="/config/integrations">${esc(this.t("uiOpenIntegrations"))}</a></span>` : ""}<button class="btn tiny" data-action="refresh">${esc(this.t(this._setupMissing ? "uiCheckAgain" : "retry"))}</button></div>` : ""}
       ${this._status && this._providerActive !== "home_assistant" && this._noWriteGrant ? `<div class="notice is-spaced" role="status">${icon("leaf", 16)} <strong>${esc(this._noWriteGrantText)}</strong></div>` : this._status && (this._statusEntry || this._providerActive === "home_assistant") && !this._error && !this._setupMissing && !this._permissions.can_write && !this._previewOnly() ? `<div class="notice is-spaced ${this._providerActive === "home_assistant" ? "is-provider-notice" : ""}" role="status">${icon("leaf", 16)} <strong>${esc(this._providerActive === "home_assistant" ? this.t("uiMealieReadOnly") : this.t("readOnly"))}</strong>${this._providerActive === "home_assistant" ? `<span class="provider-copy">${esc(this.t("uiRecipesCookingPhotosAndEditsNeedAtelierBridge"))}</span>` : ` ${esc(this.t("readOnlyHint"))}`}</div>` : ""}
@@ -27910,6 +28044,7 @@ Object.assign(MealieAtelierCard.prototype, {
           "--at-surface",
           "--at-panel",
           "--at-panel2",
+          ...TINT_KEYS.map((key) => `--at-t-${key}`),
         ]) {
           const value = current.getPropertyValue(token);
           if (value) dlg.style.setProperty(token, value);
