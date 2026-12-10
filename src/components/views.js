@@ -430,6 +430,8 @@ export const viewMethods = {
   /**
    * The item as Mealie shows it after an edit. Mealie rebuilds `display` (quantity, unit, name, note)
    * itself, so the label is derived here the same way and a quantity or note edit is visible at once.
+   * The display stays the singular join the Bridge and web ledgers rebuild (a later queued edit sends it
+   * as expected_name); the plural text of a structured item comes from its fields in `_shoppingLabel`.
    */
   _shoppingEditLocal(item, changes) {
     const { name: renamed, ...rest } = changes;
@@ -440,7 +442,6 @@ export const viewMethods = {
         : { ...item, ...rest, note: renamed, food: null };
     const quantity = Number(merged.quantity);
     const unit = String(merged.unit?.name || merged.unit?.abbreviation || "").trim();
-    const built = shoppingItemText(merged, this._language);
     const name = merged.food
       ? String(merged.food.name || "").trim()
       : String(merged.note || "").trim();
@@ -448,7 +449,7 @@ export const viewMethods = {
     const display = [quantity > 0 ? String(quantity) : "", unit, name, note]
       .filter(Boolean)
       .join(" ");
-    const local = { ...rest, display: built || display || merged.display };
+    const local = { ...rest, display: display || merged.display };
     if (renamed !== undefined) Object.assign(local, { note: renamed, food: null, isFood: false });
     return local;
   },

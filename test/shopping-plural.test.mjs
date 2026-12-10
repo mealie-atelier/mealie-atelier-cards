@@ -84,10 +84,12 @@ test("unit abbreviations and fractions follow Mealie", () => {
   );
 });
 
-test("a quantity edit keeps the plural form in the label", () => {
+test("a quantity edit keeps the plural form in the label and the singular display for the ledger", () => {
   const c = card("de");
   const item = { quantity: 1, food: noodle, unit: gram, note: "" };
-  assert.equal(c._shoppingEditLocal(item, { quantity: 250 }).display, "250 Gramm Nudeln");
+  const local = c._shoppingEditLocal(item, { quantity: 250 });
+  assert.equal(local.display, "250 Gramm Nudel");
+  assert.equal(c._shoppingLabel({ ...item, ...local }), "250 Gramm Nudeln");
 });
 
 // Mealie v3.32.0, use-recipe-ingredients.ts: the cases the shopping page decides.
@@ -127,4 +129,18 @@ test("print and offline names use the structured text only for structured items"
   const c = card("de");
   assert.equal(c._offlineItemName(structured), "175 Gramm Nudeln");
   assert.equal(c._offlineItemName(free), "1 Milch");
+});
+
+test("quantity rounds to 3 significant digits, tiny decimals read < 0.001, free text with unit and note", () => {
+  const c = card("en");
+  const food = { name: "Flour" };
+  const kg = { name: "kg", fraction: false };
+  assert.equal(c._shoppingLabel({ quantity: 1.23456, food, unit: kg }), "1.23 kg Flour");
+  assert.equal(c._shoppingLabel({ quantity: 1234, food, unit: kg }), "1230 kg Flour");
+  assert.equal(c._shoppingLabel({ quantity: 0.0004, food, unit: kg }), "< 0.001 kg Flour");
+  assert.equal(c._shoppingLabel({ quantity: 2, unit: cup, note: "sugar" }), "2 Cups sugar");
+  assert.equal(
+    c._shoppingLabel({ quantity: 2, unit: cup, note: "", display: "2 Cups sugar" }),
+    "2 Cups sugar",
+  );
 });

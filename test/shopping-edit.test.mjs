@@ -243,8 +243,9 @@ test("German texts use real umlauts and the informal du", () => {
 
 // Offline queue
 
-function offlineSetup() {
+function offlineSetup(language = "en") {
   const s = setup({
+    language,
     permissions: { can_write: true, can_manage: false, features: { offline_queue: true } },
   });
   s.card._render = () => {};
@@ -423,4 +424,28 @@ test("chained offline edits send the name the earlier edit leaves behind", async
   await card._mutate("shopping_update", { item_id: "i1", quantity: 4 }, "shopping");
   await card._mutate("shopping_update", { item_id: "i1", name: "Soy milk" }, "shopping");
   assert.equal(queue(card).at(-1).payload.expected_name, "4 Oat milk");
+});
+
+test("a rename queued after an offline quantity edit expects the singular display the ledgers rebuild", async () => {
+  const { card } = offlineSetup("de");
+  card._data.shopping.items.push({
+    id: "n1",
+    shoppingListId: "l1",
+    note: "",
+    display: "175 Gramm Nudel",
+    quantity: 175,
+    food: { name: "Nudel", pluralName: "Nudeln" },
+    unit: { name: "Gramm", pluralName: "Gramm" },
+    checked: false,
+  });
+  await card._mutate("shopping_update", { item_id: "n1", quantity: 250 }, "shopping");
+  await card._mutate("shopping_update", { item_id: "n1", name: "Spaghetti" }, "shopping");
+  const [first, second] = queue(card);
+  assert.equal(first.payload.quantity, 250);
+  assert.equal(second.payload.expected_name, "250 Gramm Nudel");
+  // The list still reads like Mealie while the edit waits.
+  assert.equal(
+    card._shoppingLabel(card._offlineItems(card._data.shopping.items.slice(-1))[0]),
+    "250 Gramm Spaghetti",
+  );
 });
