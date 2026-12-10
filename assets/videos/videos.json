@@ -1,0 +1,30 @@
+[
+  {
+    "id": "YHDY8Vc9wKk",
+    "file": "video-atelier-setup.webp",
+    "seconds": 1823,
+    "title": "Mealie Atelier einrichten",
+    "label": "The Mealie Atelier walkthrough",
+    "caption": "install, connect, set up every card",
+    "guide": "https://alles-automatisch.de/videos/mealie-atelier-home-assistant",
+    "main": true
+  },
+  {
+    "id": "pcqunIQbKbs",
+    "file": "video-mealie-hosting.webp",
+    "seconds": 1420,
+    "title": "Mealie selbst hosten: Rezepte, Essensplan, Home Assistant",
+    "label": "Mealie itself",
+    "caption": "hosting it, importing recipes from a photo, the core integration",
+    "guide": "https://alles-automatisch.de/videos/mealie-rezeptverwaltung-home-assistant"
+  },
+  {
+    "id": "rS3B3l6ugLk",
+    "file": "video-marketplace.webp",
+    "seconds": 1059,
+    "title": "HACS Erweiterungen 2026: 5 Neuheiten direkt im Marketplace",
+    "label": "The Marketplace",
+    "caption": "Mealie Atelier among five new extensions, installed and started",
+    "guide": "https://alles-automatisch.de/videos/marketplace-erweiterungen-home-assistant"
+  }
+]
