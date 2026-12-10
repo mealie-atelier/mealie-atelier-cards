@@ -15028,6 +15028,77 @@ function uuidV4() {
   const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
+/** Mealie's frac.js: the closest fraction of x with a denominator up to `limit`, as [whole, numerator, denominator]. */
+function mealieFraction(x, limit) {
+  let n1 = Math.floor(x);
+  let d1 = 1;
+  let n2 = n1 + 1;
+  let d2 = 1;
+  if (x !== n1) {
+    while (d1 <= limit && d2 <= limit) {
+      const m = (n1 + n2) / (d1 + d2);
+      if (x === m) {
+        if (d1 + d2 <= limit) {
+          d1 += d2;
+          n1 += n2;
+          d2 = limit + 1;
+        } else if (d1 > d2) d2 = limit + 1;
+        else d1 = limit + 1;
+        break;
+      } else if (x < m) {
+        n2 += n1;
+        d2 += d1;
+      } else {
+        n1 += n2;
+        d1 += d2;
+      }
+    }
+  }
+  if (d1 > limit) {
+    d1 = d2;
+    n1 = n2;
+  }
+  const whole = Math.floor(n1 / d1);
+  return [whole, n1 - whole * d1, d1];
+}
+/**
+ * The text of a structured shopping item as Mealie's shopping list page shows it. Source, Mealie v3.32.0
+ * (the page renders RecipeIngredientListItem.vue, which calls useParsedIngredientText):
+ * frontend/app/composables/recipes/use-recipe-ingredients.ts (quantity, unit and food rules, DECIMAL_PRECISION 3,
+ * FRAC_MIN_DENOM 10), frontend/app/composables/recipes/use-fraction.ts (frac), mealie/lang/locale_config.py
+ * (plural_food_handling: default always, en-GB and en-US without-unit). The backend `display` of
+ * mealie/schema/recipe/recipe_ingredient.py is not used by the page: the server fills it with its own default
+ * locale, which is why it reads "175 Gramm Nudel".
+ * Rules: unit only when quantity is not 0; unit plural above 1; food plural never at 1 or less, else
+ * German always and English only without a unit; decimal quantity when the unit is not a fraction unit,
+ * mixed fraction otherwise (also without a unit). Null for a free text item (no food, and no unit with a note).
+ */
+function shoppingItemText(item, language) {
+  const { food, unit } = item || {};
+  if (!food && !(unit && item.note)) return null;
+  const quantity = Number(item.quantity) || 0;
+  let qty = "";
+  if (quantity > 0) {
+    if (unit && !unit.fraction) {
+      qty = quantity >= 0.001 ? String(Number(quantity.toPrecision(3))) : "< 0.001";
+    } else {
+      const [whole, num, den] = quantity >= 0.1 ? mealieFraction(quantity, 10) : [0, 1, 10];
+      qty = `${whole > 0 ? whole : ""}${num > 0 ? ` ${num}/${den}` : ""}`.trim();
+      if (quantity < 0.1) qty = `< ${qty}`;
+    }
+  }
+  const pluralUnit = quantity > 1;
+  const pluralFood = !(quantity && quantity <= 1) && (language === "de" || !(quantity && unit));
+  let unitName = "";
+  if (unit && quantity) {
+    if (unit.useAbbreviation)
+      unitName =
+        (pluralUnit ? unit.pluralAbbreviation || unit.abbreviation : unit.abbreviation) || "";
+    if (!unitName) unitName = (pluralUnit ? unit.pluralName || unit.name : unit.name) || "";
+  }
+  const name = food ? (pluralFood ? food.pluralName || food.name : food.name) || "" : "";
+  return [qty, unitName, name, item.note || ""].filter(Boolean).join(" ").trim();
+}
 function ingredientName(row) {
   return (
     row?.display ||
@@ -19611,9 +19682,12 @@ const viewMethods = {
   },
   /** Item text without the quantity Mealie already folds into `display`; a unitless quantity of 1 shows no "1 " prefix. */
   _shoppingLabel(item) {
-    const text = String(item.display || item.note || item.food?.name || this.t("itemFallback"));
+    const built = shoppingItemText(item, this._language);
+    const text = String(
+      built || item.display || item.note || item.food?.name || this.t("itemFallback"),
+    );
     // Only the "1 " Mealie folds into `display` is dropped; typed note text keeps its number.
-    const folded = item.display && item.display !== item.note;
+    const folded = built || (item.display && item.display !== item.note);
     return folded && Number(item.quantity) === 1 && !item.unit
       ? text.replace(/^1(?:[.,]0+)?\s+/, "")
       : text;
@@ -19669,6 +19743,8 @@ const viewMethods = {
   /**
    * The item as Mealie shows it after an edit. Mealie rebuilds `display` (quantity, unit, name, note)
    * itself, so the label is derived here the same way and a quantity or note edit is visible at once.
+   * The display stays the singular join the Bridge and web ledgers rebuild (a later queued edit sends it
+   * as expected_name); the plural text of a structured item comes from its fields in `_shoppingLabel`.
    */
   _shoppingEditLocal(item, changes) {
     const { name: renamed, ...rest } = changes;
@@ -19794,6 +19870,12 @@ const viewMethods = {
 
 /** Manage print settings and open user-configured print output. */
 const printActionMethods = {
+  /** One shopping row as printed: Mealie's text for structured items, the stored text otherwise. */
+  _shoppingPrintText(item) {
+    return (
+      shoppingItemText(item, this._language) || item.display || item.note || item.food?.name || ""
+    );
+  },
   _openPrint(kind) {
     this._printKind = kind;
     this._modal = "print";
@@ -19816,7 +19898,13 @@ const printActionMethods = {
     }
     const html = buildPrintDocument(kind, {
       recipe: this._detail,
-      shopping: this._data.shopping,
+      shopping: this._data.shopping && {
+        ...this._data.shopping,
+        items: asArray(this._data.shopping.items).map((item) => ({
+          ...item,
+          display: shoppingItemText(item, this._language) || item.display,
+        })),
+      },
       mealplan: this._plannedMeals(),
       activeList: this._activeList || String(all[0]?.id || ""),
       weekStart: this._weekStart,
@@ -20317,7 +20405,7 @@ const dialogMethods = {
             ? asArray(this._data.shopping?.items)
                 .filter((x) => String(x.shoppingListId) === String(this._activeList))
                 .filter((x) => d.print_completed === true || !x.checked)
-                .map((x) => x.display || x.note || x.food?.name || "")
+                .map((x) => this._shoppingPrintText(x))
             : Array.from({ length: this._config.week_days }, (_, i) => {
                 const day = addDays(this._weekStart, i);
                 const meals = this._plannedMeals()
@@ -24681,7 +24769,13 @@ const offlineQueueMethods = {
     return { list_id: String(payload.list_id), note: String(payload.note) };
   },
   _offlineItemName(item) {
-    return String(item?.display || item?.note || item?.food?.name || this.t("itemFallback"));
+    return String(
+      shoppingItemText(item, this._language) ||
+        item?.display ||
+        item?.note ||
+        item?.food?.name ||
+        this.t("itemFallback"),
+    );
   },
   /** Shopping items as the user expects them: waiting ticks applied, waiting adds appended. */
   _offlineItems(items) {
