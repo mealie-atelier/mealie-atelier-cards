@@ -13123,6 +13123,8 @@ ha-card {
   background: var(--ds-surface-raised);
 }
 .atelier .ed-num {
+  grid-column: 1;
+  grid-row: 1;
   display: grid;
   place-items: center;
   min-height: var(--ds-control-height);
@@ -13131,6 +13133,8 @@ ha-card {
   font-size: var(--ds-font-sm);
 }
 .atelier .ed-fields {
+  grid-column: 2;
+  grid-row: 1;
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr);
   gap: var(--ds-space-2);
@@ -13166,6 +13170,9 @@ ha-card {
   display: none;
 }
 .atelier .ed-row-actions {
+  /* Pinned to the first row so the lines below (original, scaled, error) never push it down. */
+  grid-column: 3;
+  grid-row: 1;
   display: flex;
   gap: var(--ds-space-1);
 }
@@ -13333,6 +13340,7 @@ ha-card {
   }
   .atelier .ed-row-actions {
     grid-column: 1 / -1;
+    grid-row: auto;
     justify-content: flex-end;
   }
 }
@@ -18897,6 +18905,7 @@ class MealieAtelierCard extends HTMLElement {
           };
           if (btn) {
             btn.innerHTML = `${icon("check", 14)} ${esc(this.t("uiSaving"))}`;
+            btn.setAttribute("aria-busy", "true");
           }
           ok = await this._editorSubmit({ payload, basicsChanged, stepsChanged });
           if (!ok && btn) {
@@ -18905,6 +18914,7 @@ class MealieAtelierCard extends HTMLElement {
         }
         break;
     }
+    btn?.removeAttribute("aria-busy");
     if (!ok && btn) btn.disabled = false;
   }
 }
@@ -21419,13 +21429,17 @@ const recipeEditorMethods = {
       if (row) this._editorSettle(row, el.dataset.edInput);
       return;
     }
-    if (event.type === "focusout" && state.combo) {
+    if (event.type === "focusout") {
       const box = el?.closest?.("[data-ed-combo]");
       const next = event.relatedTarget;
       if (box && !box.contains?.(next)) {
+        // Also when no list is open yet: a pending typing timer or search must not open one later.
         clearTimeout(state.comboTimer);
-        state.combo = null;
-        this._editorPaintCombo();
+        state.comboSeq++;
+        if (state.combo) {
+          state.combo = null;
+          this._editorPaintCombo();
+        }
       }
     }
   },
@@ -21443,6 +21457,11 @@ const recipeEditorMethods = {
     }
     if (!this._editorUnpicked(row)) {
       row.pickError = "";
+      // The text was normalised to the picked name, so the input shows it too.
+      const input = this.shadowRoot.querySelector(
+        `[data-ed-input="${field}"][data-ed-row="${state.rows.indexOf(row)}"]`,
+      );
+      if (input) input.value = row[`${field}Text`];
       return Promise.resolve();
     }
     const lookup = this._ws(field === "unit" ? "units" : "foods", { search: text, per_page: 8 })

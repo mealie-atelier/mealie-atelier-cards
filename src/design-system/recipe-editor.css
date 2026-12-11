@@ -43,6 +43,8 @@
   background: var(--ds-surface-raised);
 }
 .atelier .ed-num {
+  grid-column: 1;
+  grid-row: 1;
   display: grid;
   place-items: center;
   min-height: var(--ds-control-height);
@@ -51,6 +53,8 @@
   font-size: var(--ds-font-sm);
 }
 .atelier .ed-fields {
+  grid-column: 2;
+  grid-row: 1;
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr);
   gap: var(--ds-space-2);
@@ -86,6 +90,9 @@
   display: none;
 }
 .atelier .ed-row-actions {
+  /* Pinned to the first row so the lines below (original, scaled, error) never push it down. */
+  grid-column: 3;
+  grid-row: 1;
   display: flex;
   gap: var(--ds-space-1);
 }
@@ -253,6 +260,7 @@
   }
   .atelier .ed-row-actions {
     grid-column: 1 / -1;
+    grid-row: auto;
     justify-content: flex-end;
   }
 }

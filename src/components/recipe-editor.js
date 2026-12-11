@@ -726,13 +726,17 @@ export const recipeEditorMethods = {
       if (row) this._editorSettle(row, el.dataset.edInput);
       return;
     }
-    if (event.type === "focusout" && state.combo) {
+    if (event.type === "focusout") {
       const box = el?.closest?.("[data-ed-combo]");
       const next = event.relatedTarget;
       if (box && !box.contains?.(next)) {
+        // Also when no list is open yet: a pending typing timer or search must not open one later.
         clearTimeout(state.comboTimer);
-        state.combo = null;
-        this._editorPaintCombo();
+        state.comboSeq++;
+        if (state.combo) {
+          state.combo = null;
+          this._editorPaintCombo();
+        }
       }
     }
   },
@@ -750,6 +754,11 @@ export const recipeEditorMethods = {
     }
     if (!this._editorUnpicked(row)) {
       row.pickError = "";
+      // The text was normalised to the picked name, so the input shows it too.
+      const input = this.shadowRoot.querySelector(
+        `[data-ed-input="${field}"][data-ed-row="${state.rows.indexOf(row)}"]`,
+      );
+      if (input) input.value = row[`${field}Text`];
       return Promise.resolve();
     }
     const lookup = this._ws(field === "unit" ? "units" : "foods", { search: text, per_page: 8 })

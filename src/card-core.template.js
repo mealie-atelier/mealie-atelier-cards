@@ -3815,6 +3815,7 @@ class MealieAtelierCard extends HTMLElement {
           };
           if (btn) {
             btn.innerHTML = `${icon("check", 14)} ${esc(this.t("uiSaving"))}`;
+            btn.setAttribute("aria-busy", "true");
           }
           ok = await this._editorSubmit({ payload, basicsChanged, stepsChanged });
           if (!ok && btn) {
@@ -3823,6 +3824,7 @@ class MealieAtelierCard extends HTMLElement {
         }
         break;
     }
+    btn?.removeAttribute("aria-busy");
     if (!ok && btn) btn.disabled = false;
   }
 }

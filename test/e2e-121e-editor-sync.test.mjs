@@ -25,7 +25,7 @@ async function submitEdit(values) {
   const form = {
     dataset: { form: "edit" },
     querySelectorAll: () => [],
-    querySelector: () => ({ disabled: false }),
+    querySelector: () => ({ disabled: false, setAttribute() {}, removeAttribute() {} }),
   };
   formValues = values;
   await card._handleSubmit({ target: { closest: () => form }, preventDefault() {} });
@@ -70,7 +70,7 @@ test("servings are not sent when the saved value is unchanged, even outside the 
   const form = {
     dataset: { form: "edit" },
     querySelectorAll: () => [],
-    querySelector: () => ({ disabled: false }),
+    querySelector: () => ({ disabled: false, setAttribute() {}, removeAttribute() {} }),
   };
   formValues = { name: "Big", description: "New text", servings: "150" };
   await card._handleSubmit({ target: { closest: () => form }, preventDefault() {} });
@@ -119,7 +119,7 @@ async function submitSteps(values, steps, { answer = {} } = {}) {
   };
   card._refresh = async () => {};
   card._flash = (text) => flashes.push(text);
-  const button = { disabled: false, innerHTML: "Save" };
+  const button = { disabled: false, innerHTML: "Save", setAttribute() {}, removeAttribute() {} };
   const form = {
     dataset: { form: "edit" },
     querySelectorAll: (selector) => (selector === "[data-step-text]" ? steps : []),
@@ -195,7 +195,7 @@ test("the Save button shows a busy label while the request runs and is restored 
     throw new Error("down");
   };
   card._flash = () => {};
-  const button = { disabled: false, innerHTML: "Save" };
+  const button = { disabled: false, innerHTML: "Save", setAttribute() {}, removeAttribute() {} };
   const form = {
     dataset: { form: "edit" },
     querySelectorAll: () => [],
