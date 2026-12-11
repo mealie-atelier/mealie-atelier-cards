@@ -14,6 +14,8 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 - Recipe editor: edited ingredients are no longer lost when you press Save. Edited steps are saved too.
 - Recipe editor: a typed food or unit that was not picked from the list stays visible and asks you to pick or create it, instead of snapping back.
+- Recipe editor: saving ingredients and steps together keeps step titles and the ingredients linked to each step.
+- Web app: a newly added step no longer takes over the title, links and photo of the step that was there before.
 
 ## [0.14.0] - 2026-12-10
 
