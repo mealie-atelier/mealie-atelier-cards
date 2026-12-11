@@ -21721,7 +21721,21 @@ const recipeEditorMethods = {
           rows,
         });
         ingredientsSaved = true;
-        if (result?.recipe) this._detail = result.recipe;
+        if (result?.recipe) {
+          // Mealie gives every step a new id on any recipe write. The steps about to be sent
+          // (and the form, for a retry) must carry the new ids, or the step update would treat
+          // every step as new and drop its title, summary and ingredient links.
+          const before = asArray(this._detail?.recipeInstructions).map((step) => step?.id);
+          this._detail = result.recipe;
+          this._editorFollowStepIds(before);
+          const after = asArray(this._detail?.recipeInstructions);
+          if (Array.isArray(payload.instructions))
+            payload.instructions = payload.instructions.map((step) => {
+              const index = step.id ? before.indexOf(step.id) : -1;
+              const next = index < 0 ? "" : after[index]?.id;
+              return next ? { ...step, id: next } : step;
+            });
+        }
         if (result?.expected_hash) state.hash = result.expected_hash;
         // A retry must never send these rows again, even if the reload below fails.
         state.base = state.rows.map((row) => ({

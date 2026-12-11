@@ -220,6 +220,41 @@ test("one Save writes the ingredient rows first, then the basics, and closes wit
   assert.deepEqual(flashes, [{ text: "Saved", kind: "status" }]);
 });
 
+test("steps sent after an ingredient save carry the new step ids Mealie assigned", async () => {
+  const fresh = {
+    ...structuredClone(RECIPE),
+    recipeInstructions: [
+      { id: "step-a2", text: "Boil", imageUrls: [] },
+      { id: "step-b2", text: "Serve", imageUrls: [] },
+    ],
+  };
+  const { card, calls } = savingEditor((message) => {
+    if (message.type.endsWith("ingredients_save"))
+      return { saved: true, backup_id: "b-1", expected_hash: "n".repeat(64), recipe: fresh };
+    return structuredClone(fresh);
+  });
+  card._detail = structuredClone(RECIPE);
+  card._editorOpen();
+  await card._editorLoad();
+  calls.length = 0;
+  card._ed.rows[0].quantityText = "100";
+  const payload = {
+    slug: "gnocchi",
+    instructions: [
+      { id: "step-b", text: "Serve hot" },
+      { id: "step-a", text: "Boil" },
+      { id: "", text: "Enjoy" },
+    ],
+  };
+  assert.equal(await card._editorSubmit({ payload, stepsChanged: true }), true);
+  const update = calls.find((call) => call.type.endsWith("mutate"));
+  assert.deepEqual(plain(update.payload.instructions), [
+    { id: "step-b2", text: "Serve hot" },
+    { id: "step-a2", text: "Boil" },
+    { id: "", text: "Enjoy" },
+  ]);
+});
+
 test("a retry after ingredients were saved never sends the rows again", async () => {
   let fail = true;
   const { card, calls, flashes } = savingEditor((message) => {
