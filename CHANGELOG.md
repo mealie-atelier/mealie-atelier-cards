@@ -4,6 +4,8 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-11
+
 ### Changed
 
 - Recipe editor: one Save stores name, description, servings, ingredients and steps together. The extra ingredient buttons and the steps checkbox are gone.
@@ -408,7 +410,8 @@ First release prepared for the Home Assistant Marketplace (HA 2026.11), with HAC
 
 - Standalone app: behind a reverse proxy, one attacker no longer locks out every user; set `ATELIER_TRUSTED_PROXIES` to enable this.
 
-[Unreleased]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.3...v0.14.0
 [0.13.3]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.2...v0.13.3
 [0.13.2]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.13.1...v0.13.2
