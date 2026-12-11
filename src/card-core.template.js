@@ -784,6 +784,11 @@ class MealieAtelierCard extends HTMLElement {
       can_edit_ingredients:
         chosen?.can_edit_ingredients === true ||
         (can_admin && chosen?.features?.structured_ingredients === true),
+      // The option state itself, whoever asks; null when the host does not report it.
+      ingredient_edits_enabled:
+        typeof chosen?.permissions?.ingredient_edits_enabled === "boolean"
+          ? chosen.permissions.ingredient_edits_enabled
+          : null,
       features: chosen?.features && typeof chosen.features === "object" ? chosen.features : {},
       limits: chosen?.limits && typeof chosen.limits === "object" ? chosen.limits : {},
     };
@@ -3786,20 +3791,35 @@ class MealieAtelierCard extends HTMLElement {
             this._showServingsError(form);
             break;
           }
+          const eol = (t) => String(t ?? "").replace(/\r\n?/g, "\n");
+          const descriptionChanged =
+            eol(values.description).trim() !== eol(this._detail.description).trim();
+          const steps = Array.from(form.querySelectorAll("[data-step-text]"), (el) => ({
+            id: el.closest("[data-editor-step]")?.dataset.stepId || "",
+            text: el.value.trim(),
+          })).filter((step) => step.text);
+          const stored = asArray(this._detail.recipeInstructions)
+            .map((step) => ({ id: step?.id || "", text: eol(instructionText(step)).trim() }))
+            .filter((step) => step.text);
+          const stepsChanged =
+            steps.length !== stored.length ||
+            steps.some((step, i) => step.id !== stored[i].id || eol(step.text) !== stored[i].text);
+          const basicsChanged = nameChanged || servingsChanged || descriptionChanged;
+          // Only what changed is sent, so a steps-only save never rewrites the basics.
           const payload = {
             slug: this._detail.slug,
             ...(nameChanged ? { name } : {}),
-            description: values.description || "",
+            ...(descriptionChanged ? { description: values.description || "" } : {}),
             ...(servingsChanged ? { servings } : {}),
+            ...(stepsChanged ? { instructions: steps } : {}),
           };
-          if (values.replace_instructions)
-            payload.instructions = Array.from(form.querySelectorAll("[data-step-text]"), (el) => ({
-              id: el.closest("[data-editor-step]")?.dataset.stepId || "",
-              text: el.value.trim(),
-            })).filter((step) => step.text);
-          // BEGIN feature B: plain-text ingredients are no longer sent, the structured editor owns them
-          // END feature B
-          ok = await this._mutate("recipe_update", payload, "all");
+          if (btn) {
+            btn.innerHTML = `${icon("check", 14)} ${esc(this.t("uiSaving"))}`;
+          }
+          ok = await this._editorSubmit({ payload, basicsChanged, stepsChanged });
+          if (!ok && btn) {
+            btn.innerHTML = `${icon("check", 14)} ${esc(this.t("save"))}`;
+          }
         }
         break;
     }

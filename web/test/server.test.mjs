@@ -801,14 +801,29 @@ test("per-person accounts: roles gate bridge commands, uploads and the status pa
       (await (await call(name, pass, "mealie_atelier/status")).json()).entries[0];
 
     const reader = await statusOf("rea", passwords.rea);
-    assert.deepEqual(reader.permissions, { can_read: true, can_write: false, can_admin: false });
+    assert.deepEqual(reader.permissions, {
+      can_read: true,
+      can_write: false,
+      can_admin: false,
+      ingredient_edits_enabled: true,
+    });
     assert.equal(reader.can_write, false);
     assert.equal(reader.can_manage, false);
     assert.equal(reader.can_edit_ingredients, false);
     const writer = await statusOf("wim", passwords.wim);
-    assert.deepEqual(writer.permissions, { can_read: true, can_write: true, can_admin: false });
+    assert.deepEqual(writer.permissions, {
+      can_read: true,
+      can_write: true,
+      can_admin: false,
+      ingredient_edits_enabled: true,
+    });
     const admin = await statusOf("ada", passwords.ada);
-    assert.deepEqual(admin.permissions, { can_read: true, can_write: true, can_admin: true });
+    assert.deepEqual(admin.permissions, {
+      can_read: true,
+      can_write: true,
+      can_admin: true,
+      ingredient_edits_enabled: true,
+    });
     assert.equal(admin.can_manage, true);
     assert.equal(admin.features.structured_ingredients, true);
     assert.equal(admin.features.shopping_sync, false);
@@ -925,7 +940,7 @@ test("per-person accounts: roles gate bridge commands, uploads and the status pa
     assert.equal((await unknown.json()).code, "invalid_request");
     const adminEdit = await call("ada", passwords.ada, "mealie_atelier/mutate", {
       action: "recipe_update",
-      payload: { slug: "lasagna", name: "Lasagna" },
+      payload: { slug: "lasagna", name: "Lasagna Ada" },
     });
     assert.equal(adminEdit.status, 200);
     const history = await call("ada", passwords.ada, "mealie_atelier/recipe_backups", {

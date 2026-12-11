@@ -718,6 +718,25 @@ async function addShoppingItem(payload) {
   return withParsed(result, false);
 }
 
+/** True when saving the validated changes would leave the stored recipe as it is. */
+function recipeUpdateIsNoop(changes, recipe) {
+  return Object.entries(changes).every(([key, value]) => {
+    if (key === "recipeInstructions") {
+      const stored = (
+        Array.isArray(recipe.recipeInstructions) ? recipe.recipeInstructions : []
+      ).map((step) => [step?.id ?? null, String(step?.text ?? "").trim()]);
+      return (
+        value.length === stored.length &&
+        value.every(
+          (step, i) =>
+            (step.id ?? null) === stored[i][0] && String(step.text).trim() === stored[i][1],
+        )
+      );
+    }
+    if (key === "description") return value.trim() === String(recipe.description ?? "").trim();
+    return JSON.stringify(recipe[key] ?? null) === JSON.stringify(value);
+  });
+}
 async function mutate(action, payload, req) {
   if (READ_ONLY)
     throw Object.assign(new Error("Mealie Atelier is in read-only mode"), {
@@ -906,6 +925,9 @@ async function mutate(action, payload, req) {
           atelierCode: "use_structured_editor",
         });
       if (!Object.keys(changes).length) throw bad("Nothing to save");
+      // Nothing differs: no restore point and no Mealie write, as in the Bridge.
+      const stored = await mealie("GET", `/api/recipes/${identifier(payload.slug)}`);
+      if (recipeUpdateIsNoop(changes, stored)) return { ...stored, unchanged: true };
       await editingFor(req).snapshotBeforeUpdate(identifier(payload.slug), changes);
       return mealie("PATCH", `/api/recipes/${identifier(payload.slug)}`, changes);
     }
@@ -1080,7 +1102,8 @@ async function bridge(req) {
             mealie_group: MEALIE_GROUP,
             ai_enabled: !!AI_KEY,
             ai_provider: AI_KEY?.provider || "none",
-            permissions,
+            // The option state itself, so the card can tell a switched off option from a missing role.
+            permissions: { ...permissions, ingredient_edits_enabled: structured },
             features: {
               shopping_sync: shoppingSync.connected,
               // The web app lets an administrator connect the Bring! account in the card.

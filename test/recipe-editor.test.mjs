@@ -137,6 +137,21 @@ test("draft rows become request rows: reference ids kept, removed rows absent, n
   assert.deepEqual(plain(card._editorDiff()), { changed: 1, added: 1, removed: 1 });
 });
 
+test("an untouched row keeps its stored amount exactly, an edited one sends the typed value", async () => {
+  const { card } = editor();
+  card._editorOpen();
+  await card._editorLoad();
+  const state = card._ed;
+  state.rows[0] = card._editorRowFromServer({ ...PREVIEW.rows[0], quantity: 1 / 3 });
+  state.rows[1].quantityText = "4";
+  const { rows } = card._editorRequestRows();
+  assert.equal(state.rows[0].quantityText, "0.3333");
+  assert.equal(rows[0].quantity, 1 / 3);
+  assert.equal(rows[1].quantity, 4);
+  state.rows[0].quantityText = "0.5";
+  assert.equal(card._editorRequestRows().rows[0].quantity, 0.5);
+});
+
 test("invalid quantity and unlinked rows without text are flagged and block the request", async () => {
   const { card } = editor();
   card._editorOpen();
@@ -166,49 +181,412 @@ test("servings preview scales the display only and never changes the request", a
   assert.equal(card._ed.preview, 6);
 });
 
-test("saving sends the hash and rows, reloads the rows and keeps the backup for undo", async () => {
-  const { card, calls } = editor({
+/** An editor card whose dialog saves are observable: no real refresh, flashes are collected. */
+function savingEditor(callWS, opts = {}) {
+  const made = editor({
+    ...opts,
     callWS: async (message) => {
       if (message.type.endsWith("ingredients_get")) return structuredClone(PREVIEW);
-      if (message.type.endsWith("ingredients_save"))
-        return { saved: true, backup_id: "b-1", expected_hash: "n".repeat(64), recipe: RECIPE };
-      return {};
+      return callWS(message);
     },
   });
+  made.flashes = [];
+  made.card._flash = (text, kind = "status") => made.flashes.push({ text, kind });
+  made.card._refresh = async () => {};
+  return made;
+}
+const savedOk = (message) => {
+  if (message.type.endsWith("ingredients_save"))
+    return { saved: true, backup_id: "b-1", expected_hash: "n".repeat(64), recipe: RECIPE };
+  return structuredClone(RECIPE);
+};
+const BASICS = { payload: { slug: "gnocchi", name: "Potato Gnocchi" }, basicsChanged: true };
+
+test("one Save writes the ingredient rows first, then the basics, and closes with Saved", async () => {
+  const { card, calls, flashes } = savingEditor(savedOk);
   card._editorOpen();
   await card._editorLoad();
   calls.length = 0;
   card._ed.rows[0].quantityText = "100";
-  await card._editorSave();
-  const save = calls.find((c) => c.type.endsWith("ingredients_save"));
+  assert.equal(await card._editorSubmit(BASICS), true);
+  assert.deepEqual(types(calls), ["ingredients_save", "ingredients_get", "mutate"]);
+  const save = calls[0];
   assert.equal(save.slug, "gnocchi");
   assert.equal(save.expected_hash, PREVIEW.expected_hash);
   assert.equal(save.rows[0].quantity, 100);
-  assert.deepEqual(types(calls), ["ingredients_save", "ingredients_get"]);
+  assert.deepEqual(plain(calls[2].payload), { slug: "gnocchi", name: "Potato Gnocchi" });
   assert.equal(card._ed.lastBackup.id, "b-1");
-  assert.match(card._toast, /^Saved\. Backup from /);
+  assert.equal(card._modal, null);
+  assert.deepEqual(flashes, [{ text: "Saved", kind: "status" }]);
 });
 
-test("a recipe_changed answer opens the reload dialog and keeps the draft until reload", async () => {
-  const { card, calls } = editor({
-    callWS: async (message) => {
-      if (message.type.endsWith("ingredients_get")) return structuredClone(PREVIEW);
-      if (message.type.endsWith("ingredients_save"))
-        throw Object.assign(new Error("changed"), { code: "recipe_changed" });
-      return structuredClone(RECIPE);
-    },
+test("a retry after ingredients were saved never sends the rows again", async () => {
+  let fail = true;
+  const { card, calls, flashes } = savingEditor((message) => {
+    if (message.type.endsWith("mutate") && fail) throw new Error("boom");
+    return savedOk(message);
+  });
+  card._editorOpen();
+  await card._editorLoad();
+  card._ed.rows[0].quantityText = "100";
+  assert.equal(await card._editorSubmit(BASICS), false);
+  assert.equal(card._modal, "edit", "the dialog stays open");
+  assert.match(card._ed.error, /^The ingredients are saved, the rest is not: /);
+  assert.match(card._toast, /ingredients are saved/);
+  assert.equal(flashes.length, 0, "never Saved");
+  fail = false;
+  calls.length = 0;
+  assert.equal(await card._editorSubmit(BASICS), true);
+  assert.deepEqual(types(calls), ["mutate"]);
+});
+
+test("rows stay out of the retry even when the reload after the save fails", async () => {
+  let failing = false;
+  const { card, calls } = savingEditor(savedOk);
+  const ws = card._hass.callWS;
+  card._hass.callWS = async (message) => {
+    if (message.type.endsWith("ingredients_get") && failing) throw new Error("offline");
+    return ws(message);
+  };
+  card._editorOpen();
+  await card._editorLoad();
+  card._ed.rows[0].quantityText = "100";
+  failing = true;
+  calls.length = 0;
+  await card._editorSubmit({ payload: {}, basicsChanged: false });
+  assert.equal(card._modal, null);
+  assert.deepEqual(plain(card._editorDiff()), { changed: 0, added: 0, removed: 0 });
+});
+
+test("a recipe_changed answer keeps the dialog open with the reload notice and sends nothing else", async () => {
+  const { card, calls, flashes } = savingEditor((message) => {
+    if (message.type.endsWith("ingredients_save"))
+      throw Object.assign(new Error("changed"), { code: "recipe_changed" });
+    return structuredClone(RECIPE);
   });
   card._editorOpen();
   await card._editorLoad();
   card._ed.rows[0].quantityText = "7";
-  await card._editorSave();
+  assert.equal(await card._editorSubmit(BASICS), false);
+  assert.equal(card._modal, "edit");
   assert.equal(card._ed.conflict, true);
   assert.equal(card._ed.rows[0].quantityText, "7");
   assert.match(card._editorIngredientsHtml(), /changed elsewhere/);
+  assert.equal(types(calls).includes("mutate"), false);
+  assert.equal(flashes.length, 0);
   await card._editorReloadFresh();
   assert.equal(card._ed.rows[0].quantityText, "300");
   assert.equal(card._ed.conflict, false);
   assert.ok(types(calls).includes("recipe"));
+});
+
+test("any other ingredient error keeps the dialog open, shows the error and never says Saved", async () => {
+  const { card, calls, flashes } = savingEditor((message) => {
+    if (message.type.endsWith("ingredients_save"))
+      throw Object.assign(new Error("Mealie said no"), { code: "mealie_error" });
+    return structuredClone(RECIPE);
+  });
+  card._editorOpen();
+  await card._editorLoad();
+  card._ed.rows[0].quantityText = "7";
+  assert.equal(await card._editorSubmit(BASICS), false);
+  assert.equal(card._modal, "edit");
+  assert.ok(card._ed.error);
+  assert.equal(card._toastKind, "error");
+  assert.equal(types(calls).includes("mutate"), false);
+  assert.equal(flashes.length, 0);
+  assert.equal(card._ed.saving, false);
+});
+
+test("an invalid ingredient row blocks the whole save and nothing is sent", async () => {
+  const { card, calls } = savingEditor(savedOk);
+  card._editorOpen();
+  await card._editorLoad();
+  calls.length = 0;
+  card._ed.rows[0].quantityText = "lots";
+  assert.equal(await card._editorSubmit(BASICS), false);
+  assert.deepEqual(calls, []);
+  assert.equal(card._modal, "edit");
+  assert.equal(card._ed.rows[0].quantityError, true);
+});
+
+test("a refused write re-reads the status so stale permissions are recovered", async () => {
+  for (const failing of ["mutate", "ingredients_save"]) {
+    const { card, calls } = savingEditor((message) => {
+      if (message.type.endsWith(failing))
+        throw Object.assign(new Error("no"), { code: "write_not_permitted" });
+      return structuredClone(RECIPE);
+    });
+    card._editorOpen();
+    await card._editorLoad();
+    if (failing === "ingredients_save") card._ed.rows[0].quantityText = "7";
+    calls.length = 0;
+    assert.equal(await card._editorSubmit(BASICS), false);
+    assert.equal(card._modal, "edit");
+    assert.ok(
+      types(calls).some((type) => type.endsWith("status")),
+      failing,
+    );
+  }
+});
+
+/** Replaces the shadow root lookup with stub inputs that record focus and scroll calls. */
+function stubInputs(card) {
+  const log = [];
+  card.shadowRoot.querySelector = (selector) => ({
+    scrollIntoView: () => log.push(["scroll", selector]),
+    focus: () => log.push(["focus", selector]),
+  });
+  return log;
+}
+const focused = (log) => log.filter(([kind]) => kind === "focus").map(([, selector]) => selector);
+
+test("an invalid quantity scrolls to and focuses the quantity field of its row", async () => {
+  const { card } = savingEditor(savedOk);
+  card._editorOpen();
+  await card._editorLoad();
+  card._ed.rows[1].quantityText = "lots";
+  const log = stubInputs(card);
+  assert.equal(await card._editorSubmit(BASICS), false);
+  assert.deepEqual(focused(log), ['[data-ed-input="quantity"][data-ed-row="1"]']);
+  assert.ok(
+    log.some(([kind, selector]) => kind === "scroll" && /quantity.*row="1"/.test(selector)),
+  );
+  assert.equal(card._ed.saving, false, "the button is usable again");
+});
+
+test("an unpicked food scrolls to and focuses the food field", async () => {
+  const { card } = savingEditor(savedOk);
+  card._editorOpen();
+  await card._editorLoad();
+  card._ed.rows[1].foodText = "Basilikum";
+  const log = stubInputs(card);
+  assert.equal(await card._editorSubmit(BASICS), false);
+  assert.deepEqual(focused(log), ['[data-ed-input="food"][data-ed-row="1"]']);
+  assert.ok(log.some(([kind, selector]) => kind === "scroll" && /food.*row="1"/.test(selector)));
+  assert.equal(card._ed.saving, false);
+});
+
+test("a row without any text scrolls to and focuses the note field", async () => {
+  const { card } = savingEditor(savedOk);
+  card._editorOpen();
+  await card._editorLoad();
+  const row = card._ed.rows[1];
+  row.foodText = "";
+  row.food = null;
+  row.noteText = "";
+  row.note = "";
+  row.original_text = "";
+  card._ed.rows[1].quantityText = "2";
+  const log = stubInputs(card);
+  assert.equal(await card._editorSubmit(BASICS), false);
+  assert.equal(card._ed.rows[1].textError, true);
+  assert.deepEqual(focused(log), ['[data-ed-input="note"][data-ed-row="1"]']);
+  assert.ok(log.some(([kind, selector]) => kind === "scroll" && /note.*row="1"/.test(selector)));
+});
+
+test("the ingredient save has finished before the basics update starts", async () => {
+  const events = [];
+  const { card } = savingEditor(async (message) => {
+    const type = message.type.replace("mealie_atelier/", "");
+    events.push(`${type}:start`);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    events.push(`${type}:end`);
+    return savedOk(message);
+  });
+  card._editorOpen();
+  await card._editorLoad();
+  events.length = 0;
+  card._ed.rows[0].quantityText = "100";
+  assert.equal(await card._editorSubmit(BASICS), true);
+  const saved = events.indexOf("ingredients_save:end");
+  const mutated = events.indexOf("mutate:start");
+  assert.ok(saved >= 0 && mutated >= 0, "both calls ran");
+  assert.ok(saved < mutated, "ingredients first");
+});
+
+test("a failing basics update without an ingredient editor keeps the dialog open with the toast", async () => {
+  const { card, calls, flashes } = savingEditor(
+    (message) => {
+      if (message.type.endsWith("mutate")) throw new Error("boom");
+      return savedOk(message);
+    },
+    { permissions: { ...ADMIN, can_edit_ingredients: false } },
+  );
+  assert.equal(card._ed ?? null, null, "no editor state exists");
+  assert.equal(await card._editorSubmit(BASICS), false);
+  assert.equal(card._modal, "edit");
+  assert.equal(card._toastKind, "error");
+  assert.match(card._toast, /boom/);
+  assert.equal(flashes.length, 0, "never Saved");
+  assert.deepEqual(types(calls), ["mutate"]);
+});
+
+test("without any change the dialog closes with No changes and sends nothing", async () => {
+  const { card, calls, flashes } = savingEditor(savedOk);
+  card._editorOpen();
+  await card._editorLoad();
+  calls.length = 0;
+  assert.equal(await card._editorSubmit({ payload: { slug: "gnocchi" } }), true);
+  assert.deepEqual(calls, []);
+  assert.equal(card._modal, null);
+  assert.deepEqual(flashes, [{ text: "No changes", kind: "status" }]);
+});
+
+test("an unchanged answer to the basics update closes with No changes, not Saved", async () => {
+  const { card, flashes } = savingEditor((message) =>
+    message.type.endsWith("mutate") ? { ...RECIPE, unchanged: true } : savedOk(message),
+  );
+  card._editorOpen();
+  await card._editorLoad();
+  assert.equal(await card._editorSubmit(BASICS), true);
+  assert.deepEqual(
+    flashes.map((f) => f.text),
+    ["No changes"],
+  );
+});
+
+test("a touched but invalid-free editor still saves when only steps changed", async () => {
+  const { card, calls, flashes } = savingEditor(savedOk);
+  card._editorOpen();
+  await card._editorLoad();
+  calls.length = 0;
+  const payload = { slug: "gnocchi", instructions: [{ id: "step-a", text: "Boil well" }] };
+  assert.equal(await card._editorSubmit({ payload, stepsChanged: true }), true);
+  assert.deepEqual(types(calls), ["mutate"]);
+  assert.deepEqual(plain(calls[0].payload.instructions), payload.instructions);
+  assert.deepEqual(
+    flashes.map((f) => f.text),
+    ["Saved"],
+  );
+});
+
+test("a second Save while one is running is ignored", async () => {
+  let release;
+  const { card, calls } = savingEditor((message) =>
+    message.type.endsWith("mutate")
+      ? new Promise((resolve) => (release = () => resolve(structuredClone(RECIPE))))
+      : savedOk(message),
+  );
+  card._editorOpen();
+  await card._editorLoad();
+  calls.length = 0;
+  const first = card._editorSubmit(BASICS);
+  assert.equal(await card._editorSubmit(BASICS), false);
+  release();
+  assert.equal(await first, true);
+  assert.equal(types(calls).filter((x) => x === "mutate").length, 1);
+});
+
+test("typed food text that was not picked blocks the save and keeps the text", async () => {
+  const { card, calls } = savingEditor(savedOk);
+  card._editorOpen();
+  await card._editorLoad();
+  calls.length = 0;
+  card._ed.rows[1].foodText = "Basilikum";
+  assert.equal(await card._editorSubmit(BASICS), false);
+  assert.deepEqual(calls, []);
+  assert.equal(card._ed.rows[1].pickError, "food");
+  assert.equal(card._ed.rows[1].foodText, "Basilikum");
+  assert.equal(card._ed.rows[1].food.id, "food-2", "the old link is not touched");
+  assert.match(
+    card._editorRowHtml(card._ed.rows[1], 1),
+    /Pick an ingredient from the list or create it\./,
+  );
+  card._ed.rows[0].unitText = "Kilo";
+  card._ed.rows[1].foodText = "Salt";
+  assert.equal(await card._editorSubmit(BASICS), false);
+  assert.equal(card._ed.rows[0].pickError, "unit");
+  assert.match(
+    card._editorRowHtml(card._ed.rows[0], 0),
+    /Pick a unit from the list or create it\./,
+  );
+});
+
+test("leaving a combobox picks the one exact match regardless of case, otherwise marks the row", async () => {
+  const items = {
+    Basil: [{ id: "food-3", name: "Basil" }],
+    pepper: [
+      { id: "f-4", name: "Pepper" },
+      { id: "f-5", name: "pepper" },
+    ],
+    Thyme: [{ id: "f-6", name: "Thyme leaves" }],
+  };
+  const { card } = savingEditor((message) => ({ items: items[message.search] || [] }));
+  card._editorOpen();
+  await card._editorLoad();
+  const row = card._ed.rows[1];
+  const settle = async (text) => {
+    row.foodText = text;
+    row.pickError = "";
+    await card._editorSettle(row, "food");
+  };
+  await settle("Basil");
+  assert.deepEqual(plain(row.food), { id: "food-3", name: "Basil" });
+  assert.equal(row.pickError, "");
+  row.food = { id: "food-2", name: "Salt" };
+  await settle("pepper");
+  assert.equal(row.pickError, "food", "two exact matches are ambiguous");
+  assert.equal(row.foodText, "pepper");
+  assert.equal(row.food.id, "food-2");
+  await settle("Thyme");
+  assert.equal(row.pickError, "food", "a partial match is no match");
+  await settle("");
+  assert.equal(row.food, null);
+  assert.equal(row.pickError, "");
+});
+
+test("text that differs from the picked name only by case counts as picked", async () => {
+  const { card, calls } = savingEditor(savedOk);
+  card._editorOpen();
+  await card._editorLoad();
+  calls.length = 0;
+  card._ed.rows[1].foodText = "salt";
+  card._ed.rows[0].quantityText = "5";
+  assert.equal(await card._editorSubmit(BASICS), true);
+  assert.equal(calls[0].rows[1].food_id, "food-2");
+});
+
+test("the pending line counts the edited rows and is hidden when nothing changed", async () => {
+  const { card } = savingEditor(savedOk);
+  card._editorOpen();
+  await card._editorLoad();
+  assert.equal(card._editorPendingText(), "");
+  assert.match(card._editorIngredientsHtml(), /data-ed-pending hidden/);
+  card._ed.rows[0].quantityText = "5";
+  assert.equal(
+    card._editorPendingText(),
+    "Not saved yet: 1 changed, 0 added, 0 removed. Press Save to keep them.",
+  );
+  assert.doesNotMatch(card._editorIngredientsHtml(), /data-ed-pending hidden/);
+  const html = card._editorIngredientsHtml();
+  assert.doesNotMatch(html, /ed-review|ed-save/);
+});
+
+test("the locked hint names the web switch, the Bridge options or the missing role", () => {
+  const entry = (permissions, extra = {}) => ({
+    ...ADMIN,
+    ...extra,
+    can_edit_ingredients: false,
+    features: {},
+    permissions: { can_read: true, can_write: true, can_admin: true, ...permissions },
+  });
+  const text = (card) => card._editorLockedText();
+  const web = savingEditor(savedOk, {
+    permissions: entry({ ingredient_edits_enabled: false }),
+  }).card;
+  web._hass.atelierOfflineHost = true;
+  assert.match(text(web), /ATELIER_STRUCTURED_EDITS=true/);
+  const ha = savingEditor(savedOk, {
+    permissions: entry({ ingredient_edits_enabled: false }),
+  }).card;
+  assert.match(text(ha), /Mealie Atelier Bridge options/);
+  const older = savingEditor(savedOk, { permissions: entry({}) }).card;
+  assert.match(text(older), /Mealie Atelier Bridge options/, "an older host keeps the old text");
+  const writer = savingEditor(savedOk, {
+    permissions: entry({ can_admin: false, ingredient_edits_enabled: true }),
+  }).card;
+  assert.equal(text(writer), "Only administrators can edit ingredients.");
 });
 
 test("upload client sends a 600 KiB file as three chunks with the right indices and checksum", async () => {

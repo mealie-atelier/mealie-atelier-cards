@@ -658,7 +658,9 @@ test("gate: the token's user gets the role from ATELIER_USERS, and writes stay g
     const permissions = async (email) => {
       const response = await bridge(base, { ...assertion({ email }), ...CSRF }, status);
       assert.equal(response.status, 200);
-      return (await response.json()).entries[0].permissions;
+      const { ingredient_edits_enabled: _option, ...roles } = (await response.json()).entries[0]
+        .permissions;
+      return roles;
     };
     assert.deepEqual(await permissions(EMAIL), {
       can_read: true,

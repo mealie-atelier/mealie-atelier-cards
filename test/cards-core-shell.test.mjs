@@ -181,11 +181,12 @@ test("recipe update omits servings when the field is empty", async () => {
     const card = makeCard(cards);
     card._detail = { slug: "pancakes", name: "Pancakes" };
     const calls = [];
-    card._mutate = async (action, payload) => (calls.push([action, payload]), true);
+    card._ws = async (type, opts) => (calls.push([opts.action, opts.payload]), {});
+    card._refresh = async () => {};
     card._render = () => {};
     const form = {
       dataset: { form: "edit" },
-      values: { name: "Pancakes", description: "", servings },
+      values: { name: "Pancakes", description: "Notes", servings },
       querySelector: () => null,
       querySelectorAll: () => [],
     };

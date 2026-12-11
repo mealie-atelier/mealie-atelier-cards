@@ -237,7 +237,12 @@ test("status reports permissions, features and upload limits with legacy mirrors
   await withApp({}, async ({ app }) => {
     const { body } = await app.api("status");
     const entry = body.entries[0];
-    assert.deepEqual(entry.permissions, { can_read: true, can_write: true, can_admin: true });
+    assert.deepEqual(entry.permissions, {
+      can_read: true,
+      can_write: true,
+      can_admin: true,
+      ingredient_edits_enabled: true,
+    });
     assert.equal(entry.features.structured_ingredients, true);
     assert.equal(entry.features.shopping_sync, false);
     assert.equal(entry.limits.upload_max_bytes, 10 * 1024 * 1024);
@@ -249,6 +254,7 @@ test("status reports permissions, features and upload limits with legacy mirrors
     const entry = (await app.api("status")).body.entries[0];
     assert.equal(entry.features.structured_ingredients, false);
     assert.equal(entry.can_edit_ingredients, false);
+    assert.equal(entry.permissions.ingredient_edits_enabled, false);
   });
 });
 
@@ -482,6 +488,49 @@ test("mutate recipe_update snapshots a basics or instructions backup before the 
       (b) => b.kind,
     );
     assert.deepEqual(kinds, ["instructions", "basics"]);
+  });
+});
+
+test("mutate recipe_update answers unchanged and writes nothing when no value differs", async () => {
+  await withApp({}, async ({ app, state, dir }) => {
+    const same = await app.api("mutate", {
+      action: "recipe_update",
+      payload: {
+        slug: "gnocchi",
+        name: "Gnocchi",
+        description: "Soft potato dumplings  ",
+        servings: 2,
+        instructions: [
+          { id: "step-a", text: "Boil the water" },
+          { id: "step-b", text: "Add the gnocchi" },
+        ],
+      },
+    });
+    assert.equal(same.status, 200, JSON.stringify(same.body));
+    assert.equal(same.body.unchanged, true);
+    assert.equal(same.body.slug, "gnocchi");
+    assert.equal(state.patches.length, 0, "no PATCH");
+    assert.equal((await backupFiles(dir)).length, 0, "no restore point");
+    for (const payload of [
+      { name: "Potato Gnocchi" },
+      { description: "Different" },
+      { servings: 3 },
+      {
+        instructions: [
+          { id: "step-b", text: "Add the gnocchi" },
+          { id: "step-a", text: "Boil the water" },
+        ],
+      },
+      { instructions: [{ id: "step-a", text: "Boil the water" }] },
+    ]) {
+      const changed = await app.api("mutate", {
+        action: "recipe_update",
+        payload: { slug: "gnocchi", ...payload },
+      });
+      assert.equal(changed.status, 200, JSON.stringify(changed.body));
+      assert.equal(changed.body.unchanged, undefined, JSON.stringify(payload));
+    }
+    assert.equal(state.patches.length, 5);
   });
 });
 

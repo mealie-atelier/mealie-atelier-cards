@@ -22,13 +22,13 @@ test("print style tiles share one fixed square size", () => {
   assert.match(body, /place-items: center/);
 });
 
-test("the editor check row keeps a gap to the first step card", () => {
-  const body = rule(
+test("the recipe editor has no replace checkbox, one footer Save writes the steps", () => {
+  const dialogs = read("../src/components/dialogs.js");
+  assert.doesNotMatch(dialogs, /replace_instructions/);
+  assert.doesNotMatch(
     read("../src/design-system/mobile-forms.css"),
-    ".atelier .editor-card .editor-check + .editor-steps",
+    /editor-check \+ \.editor-steps/,
   );
-  assert.match(body, /margin-top: var\(--ds-space-3\)/);
-  assert.match(read("../src/components/dialogs.js"), /editor-check[^]{0,400}editor-steps/);
 });
 
 test("a finished shared timer row is styled like a finished cook timer", () => {

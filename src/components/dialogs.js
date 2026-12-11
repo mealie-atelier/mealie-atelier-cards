@@ -330,11 +330,9 @@ export const dialogMethods = {
           <label class="field"><span>${esc(this.t("servingsNumber"))}</span><input type="number" min="0" max="100" step="any" name="servings" value="${Number(rec.recipeServings) > 0 ? Number(rec.recipeServings) : ""}"><span>${this.t("uiShownInRecipesAndPrint")}</span></label></div></section>
         ${this._editorIngredientsSection()}
         <section class="editor-card"><div class="eyebrow">03 / ${this.t("dialogStepByStep")}</div><h3>${esc(this.t("instructions"))}</h3>
-          <p class="editor-sub">${this.t("uiEditAddAndReorderStepsReplacementMustBeExplicitlyEnabled")}</p>
-          <label class="editor-check"><input type="checkbox" name="replace_instructions"> ${this.t("uiReplaceCookingInstructions")}</label>
+          <p class="editor-sub">${esc(this.t("editorStepsHint"))}</p>
           <div class="editor-steps" data-steps-editor>${(instructions.length ? instructions : [{ text: "" }]).map((step, i) => this._stepEditRow(instructionText(step), i, step?.id || "")).join("")}</div>
-          <button type="button" class="editor-add-step" data-action="step-add">+ ${this.t("uiAddAStep")}</button>
-          <p class="editing-hint">${this.t("uiStepsAreReplacedOnSaveIfTheCheckboxIsSelected")}</p></section>
+          <button type="button" class="editor-add-step" data-action="step-add">+ ${this.t("uiAddAStep")}</button></section>
         ${this._editorHistorySection()}
         <div class="editor-footer"><small>${this.t("uiChangesAreSentToMealieOnlyWhenYouSave")}</small>
           <button type="submit" class="btn primary">${icon("check", 14)} ${esc(this.t("save"))}</button></div>

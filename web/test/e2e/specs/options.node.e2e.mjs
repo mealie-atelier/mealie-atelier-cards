@@ -240,16 +240,19 @@ test("ATELIER_STRUCTURED_EDITS switches ingredient editing on for admins only", 
   const off = await app({ ATELIER_USERS: await usersEnv() });
   assert.equal((await status(off, ACCOUNTS.admin)).features.structured_ingredients, false);
   assert.equal((await status(off, ACCOUNTS.admin)).can_edit_ingredients, false);
+  assert.equal((await status(off, ACCOUNTS.admin)).permissions.ingredient_edits_enabled, false);
   const on = await app({ ATELIER_USERS: await usersEnv(), ATELIER_STRUCTURED_EDITS: "true" });
   assert.equal((await status(on, ACCOUNTS.admin)).features.structured_ingredients, true);
   assert.equal((await status(on, ACCOUNTS.admin)).can_edit_ingredients, true);
   assert.equal((await status(on, ACCOUNTS.writer)).can_edit_ingredients, false);
+  assert.equal((await status(on, ACCOUNTS.writer)).permissions.ingredient_edits_enabled, true);
   const ro = await app({
     ATELIER_USERS: await usersEnv(),
     ATELIER_STRUCTURED_EDITS: "true",
     ATELIER_READ_ONLY: "true",
   });
   assert.equal((await status(ro, ACCOUNTS.admin)).can_edit_ingredients, false);
+  assert.equal((await status(ro, ACCOUNTS.admin)).permissions.ingredient_edits_enabled, false);
 });
 
 test("USDA_FDC_API_KEY enables the nutrition search through the provider", async () => {
@@ -638,8 +641,9 @@ test("ATELIER_STRUCTURED_EDITS=true: ingredients are edited in the editor, backe
     await settle(page);
     await quantity.fill("3");
     await page.locator('[data-ed-input="note"][data-ed-row="0"]').fill("grob");
-    await page.locator('[data-action="ed-review"]').click();
-    await page.locator('[data-action="ed-save"]').click();
+    // One footer Save writes the edited rows; there is no separate ingredient button.
+    assert.equal(await page.locator('[data-action="ed-review"]').count(), 0);
+    await page.locator('.modal .editor-footer button[type="submit"]').click();
     const saved = await eventually(
       async () => {
         const recipe = await recipeBySlug(slug);

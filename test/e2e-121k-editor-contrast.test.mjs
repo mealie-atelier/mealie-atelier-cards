@@ -29,10 +29,11 @@ async function submit(values, detail) {
   card._detail = detail;
   const sent = [];
   const flashes = [];
-  card._mutate = async (action, payload) => {
-    sent.push({ action, payload });
-    return true;
+  card._ws = async (type, opts) => {
+    sent.push({ action: opts.action, payload: opts.payload });
+    return {};
   };
+  card._refresh = async () => {};
   card._flash = (text) => flashes.push(text);
   const label = fakeEl({ note: null });
   const input = fakeEl({
@@ -81,7 +82,7 @@ test("an emptied servings field with a saved value is refused inline", async () 
 
 test("an empty servings field saves when the recipe has no servings", async () => {
   const { sent } = await submit(
-    { name: "R", description: "", servings: "" },
+    { name: "R", description: "Notes", servings: "" },
     { slug: "r", name: "R" },
   );
   assert.equal(sent.length, 1);

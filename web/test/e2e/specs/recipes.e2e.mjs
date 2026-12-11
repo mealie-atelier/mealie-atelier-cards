@@ -65,8 +65,7 @@ test("name, description, servings and steps are saved to Mealie and a backup is 
     await page.locator('.modal input[name="name"]').fill(renamed);
     await page.locator('.modal textarea[name="description"]').fill("Neue Beschreibung");
     await page.locator('.modal input[name="servings"]').fill("5");
-    // Steps are only replaced when the editor is told to, so a stray edit never rewrites them.
-    await page.locator('.modal input[name="replace_instructions"]').check();
+    assert.equal(await page.locator('.modal input[name="replace_instructions"]').count(), 0);
     await page
       .locator(".modal textarea:not([name])")
       .first()

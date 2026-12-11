@@ -113,8 +113,8 @@ export const recipeEditorMethods = {
       rows: [],
       base: [],
       counter: 0,
-      summaryOpen: false,
       saving: false,
+      lookups: new Set(),
       conflict: false,
       combo: null,
       comboSeq: 0,
@@ -137,8 +137,12 @@ export const recipeEditorMethods = {
       key: this._ed.counter++,
       reference_id: row.reference_id || null,
       quantityText: this._editorFormatQuantity(row.quantity),
+      // The stored amount, so an untouched row keeps its exact value (⅓ is shown as 0,3333).
+      storedQuantity: row.quantity ?? null,
+      storedQuantityText: this._editorFormatQuantity(row.quantity),
       quantityError: false,
       textError: false,
+      pickError: "",
       unit: row.unit || null,
       unitText: row.unit?.name || "",
       food: row.food || null,
@@ -174,7 +178,6 @@ export const recipeEditorMethods = {
         id: row.reference_id,
         signature: this._editorSignature(row),
       }));
-      state.summaryOpen = false;
       state.conflict = false;
       state.combo = null;
     } catch (error) {
@@ -191,11 +194,15 @@ export const recipeEditorMethods = {
     this._ed.rows.forEach((row, index) => {
       const quantity = this._editorParseQuantity(row.quantityText);
       row.quantityError = !quantity.ok;
+      row.pickError = this._editorUnpicked(row);
       row.textError = !row.food && !row.note.trim() && !row.original_text.trim();
-      if ((row.quantityError || row.textError) && invalid < 0) invalid = index;
+      if ((row.quantityError || row.pickError || row.textError) && invalid < 0) invalid = index;
       rows.push({
         reference_id: row.reference_id || null,
-        quantity: quantity.value,
+        quantity:
+          "storedQuantityText" in row && row.quantityText === row.storedQuantityText
+            ? row.storedQuantity
+            : quantity.value,
         unit_id: row.unit?.id || null,
         food_id: row.food?.id || null,
         note: row.note,
@@ -204,6 +211,23 @@ export const recipeEditorMethods = {
       });
     });
     return { rows, invalid };
+  },
+  /**
+   * Which combobox of a row holds typed text that was never picked ("unit", "food" or ""). Text that
+   * differs from the picked name only by case counts as picked and takes the stored spelling.
+   */
+  _editorUnpicked(row) {
+    for (const field of ["unit", "food"]) {
+      const text = String(row[`${field}Text`] || "").trim();
+      const item = row[field];
+      if (!text) continue;
+      if (item && String(item.name).trim().toLowerCase() === text.toLowerCase()) {
+        row[`${field}Text`] = item.name;
+        continue;
+      }
+      return field;
+    }
+    return "";
   },
   /** Counts of changed, added and removed rows against what the server sent. */
   _editorDiff() {
@@ -279,8 +303,14 @@ export const recipeEditorMethods = {
       <div data-editor-ingredients>${
         this._permissions.can_edit_ingredients
           ? this._editorIngredientsHtml()
-          : `<div class="editor-readonly">${readonly.length ? readonly.map((x) => `<span>• ${esc(x)}</span>`).join("") : "<span>—</span>"}</div><p class="editing-hint">${esc(this.t("editorIngredientsLocked"))}</p>`
+          : `<div class="editor-readonly">${readonly.length ? readonly.map((x) => `<span>• ${esc(x)}</span>`).join("") : "<span>—</span>"}</div><p class="editing-hint">${esc(this._editorLockedText())}</p>`
       }</div></section>`;
+  },
+  /** Why the rows are read only: the switch that is off, or a person without the administrator role. */
+  _editorLockedText() {
+    if (this._permissions.ingredient_edits_enabled === true)
+      return this.t("editorIngredientsAdminOnly");
+    return this.t(this._isWebApp ? "editorIngredientsLockedWeb" : "editorIngredientsLocked");
   },
   _editorIngredientsHtml() {
     const state = this._ed;
@@ -288,7 +318,7 @@ export const recipeEditorMethods = {
       return `<p class="editor-sub" role="status">${esc(this.t("editorLoading"))}</p>`;
     if (state.loadError)
       return `<div class="notice error" role="alert"><span>${esc(state.loadError)}</span><button type="button" class="btn tiny" data-action="ed-retry">${esc(this.t("retry"))}</button></div>`;
-    const diff = this._editorDiff();
+    const pending = this._editorPendingText();
     return `<div class="ed-toolbar"><label class="ed-servings"><span data-ed-servings-label>${esc(this.tp("editorServingsPreview", state.preview))}</span>
         <input type="number" inputmode="numeric" min="1" max="100" step="1" value="${state.preview}" data-ed-input="servings" aria-label="${esc(this.tp("editorServingsPreview", state.preview))}"></label>
         <button type="button" class="btn tiny" data-action="ed-servings-reset">${esc(this.t("editorServingsReset"))}</button>
@@ -302,18 +332,51 @@ export const recipeEditorMethods = {
           ? `<div class="ed-confirm" role="alertdialog" aria-label="${esc(this.t("editorReload"))}"><p>${esc(this.t("editorReloadChanged"))}</p><div class="ed-actions"><button type="button" class="btn primary" data-action="ed-reload">${esc(this.t("editorReload"))}</button></div></div>`
           : ""
       }
-      ${
-        state.summaryOpen
-          ? `<div class="ed-confirm" role="group" aria-label="${esc(this.t("editorConfirmSave"))}"><p>${esc(this.t("editorSaveSummary", diff))}</p><div class="ed-actions"><button type="button" class="btn primary" data-action="ed-save" ${state.saving ? "disabled" : ""}>${icon("check", 14)} ${esc(this.t("editorConfirmSave"))}</button><button type="button" class="btn" data-action="ed-review-cancel">${esc(this.t("editorCancel"))}</button></div></div>`
-          : `<div class="ed-actions"><button type="button" class="btn primary" data-action="ed-review">${icon("check", 14)} ${esc(this.t("editorSaveIngredients"))}</button></div>`
-      }`;
+      <p class="editing-hint ed-pending" data-ed-pending ${pending ? "" : "hidden"}>${esc(pending)}</p>`;
+  },
+  /** Quiet line under the rows: what the footer Save will write, empty when nothing changed. */
+  _editorPendingText() {
+    const diff = this._ed ? this._editorDiff() : null;
+    if (!diff || !(diff.changed || diff.added || diff.removed)) return "";
+    return this.t("editorPendingLine", { summary: this.t("editorSaveSummary", diff) });
+  },
+  _editorPaintPending() {
+    const box = this.shadowRoot.querySelector("[data-ed-pending]");
+    if (!box) return;
+    const text = this._editorPendingText();
+    box.textContent = text;
+    box.hidden = !text;
+  },
+  /** Message of the first problem of a row, in the order the fields appear. */
+  _editorRowErrorText(row) {
+    if (row.quantityError) return this.t("editorQuantityInvalid");
+    if (row.pickError === "unit") return this.t("editorUnitNotPicked");
+    if (row.pickError === "food") return this.t("editorFoodNotPicked");
+    return row.textError ? this.t("editorRowNeedsText") : "";
+  },
+  /** Updates the inline error of one row in place, so the focus and the typed text stay put. */
+  _editorShowRowError(i) {
+    const row = this._ed?.rows[i];
+    const error = this.shadowRoot.querySelector(`[data-ed-error="${i}"]`);
+    if (!row || !error) return;
+    const text = this._editorRowErrorText(row);
+    error.hidden = !text;
+    error.textContent = text;
+    for (const [field, bad] of [
+      ["quantity", row.quantityError],
+      ["unit", row.pickError === "unit"],
+      ["food", row.pickError === "food"],
+    ])
+      this.shadowRoot
+        .querySelector(`[data-ed-input="${field}"][data-ed-row="${i}"]`)
+        ?.setAttribute("aria-invalid", String(Boolean(bad)));
   },
   _editorRowHtml(row, i) {
     const n = i + 1;
     const label = (key) => esc(`${this.t(key)} · ${this.t("editorRow", { row: n })}`);
     const last = this._ed.rows.length - 1;
     const scaled = this._editorScaled(row);
-    const invalid = row.quantityError || row.textError;
+    const message = this._editorRowErrorText(row);
     return `<div class="ed-row" role="listitem" data-ed-row="${i}">
       <span class="ed-num" aria-hidden="true">${n}</span>
       <div class="ed-fields">
@@ -331,7 +394,7 @@ export const recipeEditorMethods = {
         <button type="button" class="btn tiny ed-icon" data-action="ed-down" data-ed-row="${i}" aria-label="${esc(this.t("editorMoveDown", { row: n }))}" title="${esc(this.t("editorMoveDown", { row: n }))}" ${i === last ? "disabled" : ""}>↓</button>
         <button type="button" class="btn tiny ed-icon" data-action="ed-remove" data-ed-row="${i}" aria-label="${esc(this.t("editorRemoveRow", { row: n }))}" title="${esc(this.t("editorRemoveRow", { row: n }))}" ${this._ed.rows.length <= 1 ? "disabled" : ""}>×</button>
       </div>
-      <p class="ed-error" id="ed-error-${i}" data-ed-error="${i}" role="alert" ${invalid ? "" : "hidden"}>${esc(row.quantityError ? this.t("editorQuantityInvalid") : row.textError ? this.t("editorRowNeedsText") : "")}</p>
+      <p class="ed-error" id="ed-error-${i}" data-ed-error="${i}" role="alert" ${message ? "" : "hidden"}>${esc(message)}</p>
     </div>`;
   },
   _editorComboHtml(field, row, i, label) {
@@ -340,7 +403,7 @@ export const recipeEditorMethods = {
         id: `ed-${field}-${i}`,
         label,
         value: row[`${field}Text`],
-        attrs: `data-ed-input="${field}" data-ed-row="${i}"`,
+        attrs: `data-ed-input="${field}" data-ed-row="${i}" aria-invalid="${row.pickError === field}" aria-describedby="ed-error-${i}"`,
         listClass: "ed-list",
         listId: `ed-list-${field}-${i}`,
       })}</div>`;
@@ -604,21 +667,22 @@ export const recipeEditorMethods = {
     if (field === "quantity") {
       row.quantityText = el.value;
       row.quantityError = !this._editorParseQuantity(el.value).ok;
-      const error = this.shadowRoot.querySelector(`[data-ed-error="${i}"]`);
-      el.setAttribute("aria-invalid", String(row.quantityError));
-      if (error) {
-        error.hidden = !row.quantityError && !row.textError;
-        error.textContent = row.quantityError ? this.t("editorQuantityInvalid") : "";
-      }
+      this._editorShowRowError(i);
       this._editorUpdateScaled();
     } else if (field === "note") {
       row.note = el.value;
     } else if (field === "unit" || field === "food") {
       row[`${field}Text`] = el.value;
       if (!el.value.trim()) row[field] = null;
+      // Typing again withdraws the message until the text is checked on leaving the field.
+      if (row.pickError === field) {
+        row.pickError = "";
+        this._editorShowRowError(i);
+      }
       clearTimeout(state.comboTimer);
       state.comboTimer = setTimeout(() => this._editorComboOpen(field, i, el.value), 250);
     }
+    this._editorPaintPending();
     return true;
   },
   _editorUpdateScaled() {
@@ -658,12 +722,8 @@ export const recipeEditorMethods = {
       el?.dataset?.edInput &&
       ["unit", "food"].includes(el.dataset.edInput)
     ) {
-      const field = el.dataset.edInput;
       const row = state.rows[Number(el.dataset.edRow)];
-      if (row && el.value !== (row[field]?.name || "")) {
-        row[`${field}Text`] = row[field]?.name || "";
-        el.value = row[`${field}Text`];
-      }
+      if (row) this._editorSettle(row, el.dataset.edInput);
       return;
     }
     if (event.type === "focusout" && state.combo) {
@@ -675,6 +735,59 @@ export const recipeEditorMethods = {
         this._editorPaintCombo();
       }
     }
+  },
+  /**
+   * Typed text that was not picked never reverts. One case-insensitive exact name match is picked;
+   * anything else stays visible and marks the row, so saving is blocked until the user picks or creates.
+   */
+  _editorSettle(row, field) {
+    const state = this._ed;
+    const text = String(row[`${field}Text`] || "").trim();
+    if (!text) {
+      row[field] = null;
+      row.pickError = "";
+      return Promise.resolve();
+    }
+    if (!this._editorUnpicked(row)) {
+      row.pickError = "";
+      return Promise.resolve();
+    }
+    const lookup = this._ws(field === "unit" ? "units" : "foods", { search: text, per_page: 8 })
+      .then((result) => {
+        // The row may have moved on while the answer was on its way.
+        if (
+          this._ed !== state ||
+          String(row[`${field}Text`] || "").trim() !== text ||
+          !this._editorUnpicked(row)
+        )
+          return;
+        const exact = asArray(result?.items).filter(
+          (item) => String(item.name).trim().toLowerCase() === text.toLowerCase(),
+        );
+        if (exact.length === 1) this._editorApplyPick(row, field, exact[0]);
+        else row.pickError = field;
+        this._editorShowRowError(state.rows.indexOf(row));
+        this._editorPaintPending();
+      })
+      .catch(() => {
+        // No answer: the text stays and submit checks it again.
+      })
+      .finally(() => state.lookups.delete(lookup));
+    state.lookups.add(lookup);
+    return lookup;
+  },
+  _editorApplyPick(row, field, item) {
+    row[field] =
+      field === "unit"
+        ? { id: item.id, name: item.name, abbreviation: item.abbreviation || "" }
+        : { id: item.id, name: item.name };
+    row[`${field}Text`] = item.name;
+    row.pickError = "";
+    row.textError = false;
+    const input = this.shadowRoot.querySelector(
+      `[data-ed-input="${field}"][data-ed-row="${this._ed.rows.indexOf(row)}"]`,
+    );
+    if (input) input.value = item.name;
   },
   async _editorClick(el) {
     const action = el.dataset.action;
@@ -696,7 +809,6 @@ export const recipeEditorMethods = {
         rows.push(
           this._editorRowFromServer({ reference_id: null, quantity: null, unit: null, food: null }),
         );
-        state.summaryOpen = false;
         focusRow(`[data-ed-input="quantity"][data-ed-row="${rows.length - 1}"]`);
         break;
       case "ed-up":
@@ -704,7 +816,6 @@ export const recipeEditorMethods = {
         const to = action === "ed-up" ? i - 1 : i + 1;
         if (!rows[i] || !rows[to]) break;
         [rows[i], rows[to]] = [rows[to], rows[i]];
-        state.summaryOpen = false;
         // Keep the focus on the same direction unless that button is now disabled at the edge.
         const edge = action === "ed-up" ? to === 0 : to === rows.length - 1;
         const keep = edge ? (action === "ed-up" ? "ed-down" : "ed-up") : action;
@@ -714,7 +825,6 @@ export const recipeEditorMethods = {
       case "ed-remove":
         if (rows.length <= 1 || !rows[i]) break;
         rows.splice(i, 1);
-        state.summaryOpen = false;
         focusRow(`[data-action="ed-remove"][data-ed-row="${Math.min(i, rows.length - 1)}"]`);
         break;
       case "ed-pick":
@@ -723,31 +833,6 @@ export const recipeEditorMethods = {
       case "ed-servings-reset":
         state.preview = state.servings;
         focusRow('[data-ed-input="servings"]');
-        break;
-      case "ed-review": {
-        const { invalid } = this._editorRequestRows();
-        state.error = "";
-        if (invalid >= 0) {
-          focusRow(
-            `[data-ed-input="${rows[invalid].quantityError ? "quantity" : "note"}"][data-ed-row="${invalid}"]`,
-          );
-          break;
-        }
-        const diff = this._editorDiff();
-        if (!diff.changed && !diff.added && !diff.removed) {
-          this._editorAnnounce(this.t("editorNoChanges"));
-          break;
-        }
-        state.summaryOpen = true;
-        focusRow('[data-action="ed-save"]');
-        break;
-      }
-      case "ed-review-cancel":
-        state.summaryOpen = false;
-        focusRow('[data-action="ed-review"]');
-        break;
-      case "ed-save":
-        await this._editorSave();
         break;
       case "ed-reload":
         await this._editorReloadFresh();
@@ -875,60 +960,122 @@ export const recipeEditorMethods = {
         return;
       }
     }
-    row[field] =
-      field === "unit"
-        ? { id: item.id, name: item.name, abbreviation: item.abbreviation || "" }
-        : { id: item.id, name: item.name };
-    row[`${field}Text`] = item.name;
-    row.textError = false;
+    this._editorApplyPick(row, field, item);
     state.combo = null;
     state.error = "";
-    const input = this.shadowRoot.querySelector(
-      `[data-ed-input="${field}"][data-ed-row="${state.rows.indexOf(row)}"]`,
-    );
-    if (input) {
-      input.value = item.name;
-      input.focus?.();
-    }
+    const at = state.rows.indexOf(row);
+    this.shadowRoot.querySelector(`[data-ed-input="${field}"][data-ed-row="${at}"]`)?.focus?.();
+    this._editorShowRowError(at);
     this._editorPaintCombo();
+    this._editorPaintPending();
     if (existing) this._editorAnnounce(this.t("editorCreatedExisting"));
   },
 
-  /* ---------- ingredient save ---------- */
-  async _editorSave() {
-    const state = this._ed;
-    if (!state || state.saving) return;
-    const { rows, invalid } = this._editorRequestRows();
-    if (invalid >= 0) {
-      state.summaryOpen = false;
-      this._editorPaintIngredients();
-      return;
-    }
-    state.saving = true;
-    state.error = "";
+  /* ---------- one save for the whole dialog ---------- */
+  /** Brings an invalid row into view and onto its first problem field. */
+  _editorFocusInvalid(index) {
+    const row = this._ed.rows[index];
+    const field = row.quantityError ? "quantity" : row.pickError || "note";
     this._editorPaintIngredients();
-    try {
-      const result = await this._ws("ingredients_save", {
-        slug: state.slug,
-        expected_hash: state.hash,
-        rows,
-      });
-      if (result?.recipe) this._detail = result.recipe;
-      this._data.recipes = null;
-      state.lastBackup = { id: result?.backup_id || "" };
-      state.saving = false;
-      await this._editorLoad();
-      this._editorRefreshHistory();
-      this._editorToast(
-        this.t("editorSavedWithBackup", { time: this._editorTime(new Date().toISOString(), true) }),
-      );
-    } catch (error) {
-      state.saving = false;
-      state.summaryOpen = false;
+    const input = this.shadowRoot.querySelector(
+      `[data-ed-input="${field}"][data-ed-row="${index}"]`,
+    );
+    input?.scrollIntoView?.({ block: "center" });
+    input?.focus?.({ preventScroll: true });
+  },
+  /** Section 02 shows what went wrong and the toast says it too. */
+  _editorSaveFailed(error) {
+    const state = this._ed;
+    if (state) {
       if (error?.code === "recipe_changed") state.conflict = true;
       else state.error = this._errorText(error);
       this._editorPaintIngredients();
     }
+    this._editorToast(this.t("uiSaveFailed", { error: this._errorSentence(error) }), "error");
+  },
+  /**
+   * The footer Save of the edit dialog: ingredient rows first (a rename may change the slug), then the
+   * basics and steps. Returns true when the dialog may close; every failure keeps it open.
+   */
+  async _editorSubmit({ payload, basicsChanged, stepsChanged }) {
+    const state = this._ed;
+    if (state?.saving) return false;
+    if (state?.lookups.size) await Promise.all([...state.lookups]);
+    let rows = null;
+    if (state && this._permissions.can_edit_ingredients && !state.loading && !state.loadError) {
+      const diff = this._editorDiff();
+      const changed = Boolean(diff.changed || diff.added || diff.removed);
+      const request = this._editorRequestRows();
+      // A row the user typed into must be valid; an old row that was never touched does not block.
+      const first = state.rows.findIndex(
+        (row) => row.quantityError || row.pickError || (changed && row.textError),
+      );
+      if (first >= 0) {
+        this._editorFocusInvalid(first);
+        return false;
+      }
+      if (changed) rows = request.rows;
+    }
+    if (!rows && !basicsChanged && !stepsChanged) return this._editorDone(this.t("saveNoChanges"));
+    if (state) state.saving = true;
+    let ingredientsSaved = false;
+    try {
+      if (rows) {
+        state.error = "";
+        const result = await this._ws("ingredients_save", {
+          slug: state.slug,
+          expected_hash: state.hash,
+          rows,
+        });
+        ingredientsSaved = true;
+        if (result?.recipe) this._detail = result.recipe;
+        if (result?.expected_hash) state.hash = result.expected_hash;
+        // A retry must never send these rows again, even if the reload below fails.
+        state.base = state.rows.map((row) => ({
+          id: row.reference_id,
+          signature: this._editorSignature(row),
+        }));
+        state.lastBackup = { id: result?.backup_id || "" };
+        await this._editorLoad();
+        if (state.loadError) {
+          state.rows = [];
+          state.base = [];
+          this._editorPaintIngredients();
+        }
+        this._editorRefreshHistory();
+      }
+      let unchanged = false;
+      if (basicsChanged || stepsChanged) {
+        const result = await this._ws("mutate", { action: "recipe_update", payload });
+        unchanged = result?.unchanged === true;
+      }
+      this._data.recipes = null;
+      await this._refresh();
+      return this._editorDone(
+        rows || stepsChanged || (basicsChanged && !unchanged)
+          ? this.t("saved")
+          : this.t("saveNoChanges"),
+      );
+    } catch (error) {
+      if (ingredientsSaved) {
+        // The rows are stored; only the rest failed. Say so, in the toast and in section 02.
+        state.error = this.t("editorIngredientsSavedRestFailed", {
+          error: this._errorSentence(error),
+        });
+        this._editorPaintIngredients();
+        this._editorToast(state.error, "error");
+      } else this._editorSaveFailed(error);
+      // A refused write may mean the grant changed: re-read the status like _mutate does.
+      await this._recoverPermissions(error);
+      return false;
+    } finally {
+      if (state) state.saving = false;
+    }
+  },
+  _editorDone(text) {
+    this._modal = null;
+    this._flash(text);
+    return true;
   },
   async _editorReloadFresh() {
     const state = this._ed;
