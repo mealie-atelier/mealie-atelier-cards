@@ -223,3 +223,55 @@ test("step photo tags are appended and stripped without touching other text", ()
   assert.equal(stripStepImage(withTag, "r1", "pic-1.png"), "Boil\n\nSalt the water");
   assert.equal(stripStepImage(withTag, "r1", "pic-2.png"), withTag);
 });
+
+test("merge nulls originalText of an edited known row and never sends display", async () => {
+  const base = { ...existing.recipeIngredient[0], display: "250 g Gnocchi" };
+  const recipe = { ...existing, recipeIngredient: [base] };
+  const [edited] = await mergeIngredients(recipe, [{ referenceId: ref, quantity: 777 }], resolver);
+  assert.equal(edited.originalText, null);
+  assert.ok(!("display" in edited));
+  const [noteEdit] = await mergeIngredients(recipe, [{ referenceId: ref, note: "x" }], resolver);
+  assert.equal(noteEdit.originalText, null);
+  const [unitEdit] = await mergeIngredients(
+    recipe,
+    [{ referenceId: ref, unit_id: "u2" }],
+    resolver,
+  );
+  assert.equal(unitEdit.originalText, null);
+  const [foodEdit] = await mergeIngredients(
+    recipe,
+    [{ referenceId: ref, food_id: "f2" }],
+    resolver,
+  );
+  assert.equal(foodEdit.originalText, null);
+});
+
+test("merge keeps originalText for unchanged rows and for unlinked rows without a note", async () => {
+  const base = { ...existing.recipeIngredient[0], display: "250 g Gnocchi" };
+  const recipe = { ...existing, recipeIngredient: [base] };
+  const [same] = await mergeIngredients(recipe, [{ referenceId: ref, quantity: 250 }], resolver);
+  assert.equal(same.originalText, "250 g Gnocchi");
+  assert.ok(!("display" in same));
+  const bare = { ...base, food: null, unit: null, quantity: null, note: "" };
+  const [kept] = await mergeIngredients(
+    { ...existing, recipeIngredient: [bare] },
+    [{ referenceId: ref, quantity: 3 }],
+    resolver,
+  );
+  assert.equal(kept.originalText, "250 g Gnocchi");
+  const [fresh] = await mergeIngredients(existing, [{ quantity: 1, food_id: "f1" }], resolver);
+  assert.ok(!("display" in fresh));
+});
+
+test("verify compares note and title", async () => {
+  const [draft] = await mergeIngredients(existing, [{ referenceId: ref, note: "mild" }], resolver);
+  assert.equal(
+    verifyIngredientWrite([draft], { recipeIngredient: [{ ...draft, note: "hot" }] }),
+    false,
+  );
+  assert.equal(
+    verifyIngredientWrite([draft], { recipeIngredient: [{ ...draft, title: "T" }] }),
+    false,
+  );
+  assert.ok(verifyIngredientWrite([draft], { recipeIngredient: [{ ...draft, note: " mild " }] }));
+});

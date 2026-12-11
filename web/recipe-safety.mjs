@@ -90,8 +90,20 @@ export async function mergeIngredients(recipe, draft, resolveLink) {
             throw fail("Unknown Mealie " + kind + " link");
         }
       }
+    // The stored text describes the old values, so an edited existing row drops it. An unlinked
+    // row without a note keeps it because it is the only description left.
+    const known = current.has(ref);
+    const edited =
+      known &&
+      ((row.quantity ?? null) !== (old.quantity ?? null) ||
+        (row.unit?.id || null) !== (old.unit?.id || null) ||
+        (row.food?.id || null) !== (old.food?.id || null) ||
+        (row.note || "").trim() !== (old.note || "").trim());
+    if (edited && (row.food || (row.note || "").trim())) row.originalText = null;
     if (!row.food && !str(row.originalText || row.display || row.note || "", 1000))
       throw fail("Unlinked ingredient requires a readable description");
+    // Mealie rebuilds the display on read, so it is never sent.
+    delete row.display;
     result.push(row);
   }
   return result;
@@ -108,7 +120,9 @@ export function verifyIngredientWrite(beforeDraft, after) {
       saved?.referenceId === r.referenceId &&
       (saved.quantity ?? null) === (r.quantity ?? null) &&
       (saved.food?.id || null) === (r.food?.id || null) &&
-      (saved.unit?.id || null) === (r.unit?.id || null)
+      (saved.unit?.id || null) === (r.unit?.id || null) &&
+      (saved.note || "").trim() === (r.note || "").trim() &&
+      (saved.title || "").trim() === (r.title || "").trim()
     );
   });
 }
