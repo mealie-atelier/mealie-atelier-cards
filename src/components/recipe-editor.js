@@ -989,7 +989,11 @@ export const recipeEditorMethods = {
     const input = this.shadowRoot.querySelector(
       `[data-ed-input="${field}"][data-ed-row="${index}"]`,
     );
-    input?.scrollIntoView?.({ block: "center" });
+    // The message is what tells the user why nothing was saved. On a phone the row's fields
+    // stack and the message sits far below the first field, behind the sticky footer, so the
+    // message is centred; the field sits above it in the same view.
+    const message = this.shadowRoot.querySelector(`[data-ed-error="${index}"]`);
+    (message && !message.hidden ? message : input)?.scrollIntoView?.({ block: "center" });
     input?.focus?.({ preventScroll: true });
   },
   /** Section 02 shows what went wrong and the toast says it too. */

@@ -366,9 +366,10 @@ test("a refused write re-reads the status so stale permissions are recovered", a
 });
 
 /** Replaces the shadow root lookup with stub inputs that record focus and scroll calls. */
-function stubInputs(card) {
+function stubInputs(card, { messageHidden = false } = {}) {
   const log = [];
   card.shadowRoot.querySelector = (selector) => ({
+    hidden: messageHidden && selector.startsWith("[data-ed-error"),
     scrollIntoView: () => log.push(["scroll", selector]),
     focus: () => log.push(["focus", selector]),
   });
@@ -384,8 +385,10 @@ test("an invalid quantity scrolls to and focuses the quantity field of its row",
   const log = stubInputs(card);
   assert.equal(await card._editorSubmit(BASICS), false);
   assert.deepEqual(focused(log), ['[data-ed-input="quantity"][data-ed-row="1"]']);
-  assert.ok(
-    log.some(([kind, selector]) => kind === "scroll" && /quantity.*row="1"/.test(selector)),
+  // The message is centred, not the field: on a phone it sits far below the first field.
+  assert.deepEqual(
+    log.filter(([kind]) => kind === "scroll").map(([, selector]) => selector),
+    ['[data-ed-error="1"]'],
   );
   assert.equal(card._ed.saving, false, "the button is usable again");
 });
@@ -395,7 +398,8 @@ test("an unpicked food scrolls to and focuses the food field", async () => {
   card._editorOpen();
   await card._editorLoad();
   card._ed.rows[1].foodText = "Basilikum";
-  const log = stubInputs(card);
+  // Without a visible message the field itself is brought into view.
+  const log = stubInputs(card, { messageHidden: true });
   assert.equal(await card._editorSubmit(BASICS), false);
   assert.deepEqual(focused(log), ['[data-ed-input="food"][data-ed-row="1"]']);
   assert.ok(log.some(([kind, selector]) => kind === "scroll" && /food.*row="1"/.test(selector)));
@@ -413,7 +417,8 @@ test("a row without any text scrolls to and focuses the note field", async () =>
   row.note = "";
   row.original_text = "";
   card._ed.rows[1].quantityText = "2";
-  const log = stubInputs(card);
+  // Without a visible message the field itself is brought into view.
+  const log = stubInputs(card, { messageHidden: true });
   assert.equal(await card._editorSubmit(BASICS), false);
   assert.equal(card._ed.rows[1].textError, true);
   assert.deepEqual(focused(log), ['[data-ed-input="note"][data-ed-row="1"]']);

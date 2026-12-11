@@ -350,6 +350,16 @@ await test("private web companion responds to real-shaped Mealie calls", async (
     ]);
     assert.equal(remote.patch().recipeServings, 4);
     assert.equal(remote.patch().recipeIngredient, undefined);
+    const withNewStep = await bridge("mealie_atelier/mutate", {
+      action: "recipe_update",
+      payload: { slug: "lasagna", instructions: [{ id: "", text: "Preheat" }, "Bake"] },
+    });
+    assert.equal(withNewStep.status, 200);
+    assert.deepEqual(
+      remote.patch().recipeInstructions[0],
+      { text: "Preheat" },
+      "a new step object inherits nothing from the stored step at its position",
+    );
     const plainText = await bridge("mealie_atelier/mutate", {
       action: "recipe_update",
       payload: { slug: "lasagna", ingredients: ["200 g Pasta"] },

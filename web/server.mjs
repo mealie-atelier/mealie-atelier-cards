@@ -896,9 +896,13 @@ async function mutate(action, payload, req) {
             throw bad("Invalid instruction step");
           const stepTextValue = typeof line === "string" ? line : line.text;
           const previousId = typeof line === "object" && typeof line.id === "string" ? line.id : "";
+          // A step object with an empty id is a new step: it inherits nothing. Only a plain
+          // string (the older payload) is matched to the stored step at the same position.
           const previous = previousId
             ? (original.recipeInstructions || []).find((step) => step?.id === previousId)
-            : original.recipeInstructions?.[index];
+            : typeof line === "string"
+              ? original.recipeInstructions?.[index]
+              : undefined;
           const safeImages =
             typeof previous?.text === "string" ? previous.text.match(/<img\b[^>]*>/gi) || [] : [];
           const assetPrefix = `/api/media/recipes/${original.id}/assets/`;
