@@ -41,3 +41,13 @@
 .atelier .recipe-tile .photo-index {
   font-variant-numeric: tabular-nums;
 }
+
+/* Hidden menu bar: no sidebar column, and the topbar shrinks to a right-aligned icon row. */
+.atelier.menu-hidden .shell {
+  grid-template-columns: minmax(0, 1fr);
+}
+.atelier .topbar.is-minimal {
+  justify-content: flex-end;
+  min-height: 0;
+  padding-block: 0;
+}

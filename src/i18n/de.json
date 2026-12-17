@@ -1514,6 +1514,8 @@
   "displaySizeXlarge": "Sehr groß",
   "displaySizeHint": "Schrift, Fotos und Knöpfe wachsen gemeinsam. Gilt nur auf diesem Gerät.",
   "editorDisplaySizeHint": "Gilt für jedes Gerät mit diesem Dashboard. Im Design Studio wählt jedes Gerät seine eigene Größe.",
+  "editorHideMenu": "Menüleiste ausblenden",
+  "editorHideMenuHint": "Spart Platz auf kleinen Bildschirmen. Ansichten wechselst du über die Suche, die Einstellungen bleiben oben rechts.",
   "recipeView": "Rezeptansicht",
   "recipeViewWindow": "Fenster",
   "recipeViewFull": "Vollbild",

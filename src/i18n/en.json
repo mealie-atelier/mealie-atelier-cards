@@ -1514,6 +1514,8 @@
   "displaySizeXlarge": "Extra large",
   "displaySizeHint": "Text, photos and buttons grow together. Applies to this device only.",
   "editorDisplaySizeHint": "Applies to every device showing this dashboard. Each device can pick its own size in the Design Studio.",
+  "editorHideMenu": "Hide the menu bar",
+  "editorHideMenuHint": "Saves space on small screens. Switch views with the search button; settings stay in the top right corner.",
   "recipeView": "Recipe view",
   "recipeViewWindow": "Window",
   "recipeViewFull": "Full screen",

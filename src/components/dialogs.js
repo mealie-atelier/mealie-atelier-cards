@@ -70,6 +70,7 @@ export const dialogMethods = {
       <div class="command-shortcuts"><div class="command-section">${this.t("uiYOURKITCHEN")}</div><div class="command-list" role="group" aria-label="${this.t("uiNavigation")}">
       ${permitted.map((m) => `<button class="command-item" type="button" data-action="nav" data-value="${m}">${icon(navIcons[m], 18)}<span>${esc(this.t(m))}</span><span class="command-arrow">${icon("arrow", 15)}</span></button>`).join("")}
       ${this._permissions.can_manage ? `<button class="command-item" type="button" data-action="create-form">${icon("plus", 18)}<span>${esc(this.t("create"))}</span><span class="command-arrow">${icon("arrow", 15)}</span></button>` : ""}
+      ${this._menuHidden() ? `<button class="command-item" type="button" data-action="settings">${icon("gear", 18)}<span>${esc(this.t("settings"))}</span><span class="command-arrow">${icon("arrow", 15)}</span></button>` : ""}
       <button class="command-item" type="button" data-action="refresh">${icon("refresh", 18)}<span>${esc(this.t("refresh"))}</span><span class="command-arrow">${icon("arrow", 15)}</span></button></div>
       <div class="command-empty">${this.t("uiNoMatchingViewsOrActions")}</div></div>
       <div class="command-live" data-command-live aria-live="polite" aria-busy="false"></div>

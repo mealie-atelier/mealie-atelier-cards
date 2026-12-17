@@ -429,6 +429,7 @@ class MealieAtelierEditor extends HTMLElement {
       ],
       c.display_size || (c.kiosk_mode === true ? "large" : "normal"),
     )}<p class="hint">${tr("editorDisplaySizeHint")}</p></div>
+    <label class="line"><input type="checkbox" data-key="hide_menu" ${c.hide_menu === true ? "checked" : ""}> ${tr("editorHideMenu")}</label><p class="hint">${tr("editorHideMenuHint")}</p>
     <div class="group"><label for="atelier-recipe_view">${tr("recipeView")}</label>${choose(
       "recipe_view",
       [
