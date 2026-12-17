@@ -251,3 +251,95 @@ test("a step summary is preferred for the folded line", async () => {
   await click(card, "step-check", 0);
   assert.match(rowOf(card._modalHtml(), 0), /<span class="step-line">Prep it<\/span>/);
 });
+
+/** A card whose rows sit at the given tops inside one scroller; returns what the scroller was told. */
+function scrolling({ tops, calm = false, strip = true, rowHeight = 100 }) {
+  const { card } = setup(
+    loadCards({
+      globals: {
+        getComputedStyle: () => ({ overflowY: "auto" }),
+        matchMedia: (q) => ({ matches: calm && q.includes("reduced-motion") }),
+      },
+    }),
+  );
+  const calls = [];
+  const scroller = {
+    scrollTop: 300,
+    scrollHeight: 3000,
+    clientHeight: 600,
+    parentElement: card.shadowRoot,
+    getBoundingClientRect: () => ({ top: 0, bottom: 600, height: 600 }),
+    scrollTo: (o) => calls.push(o),
+  };
+  const row = (i) => ({
+    parentElement: scroller,
+    getBoundingClientRect: () => ({
+      top: tops[i],
+      bottom: tops[i] + rowHeight,
+      height: rowHeight,
+    }),
+  });
+  card.shadowRoot.querySelector = (sel) => {
+    const m = sel.match(/data-step="(\d+)"/);
+    if (m) return row(Number(m[1]));
+    if (sel === ".modal > .modal-bar-title")
+      return strip ? { getBoundingClientRect: () => ({ bottom: 60 }) } : null;
+    return null;
+  };
+  card._zoomScale = 1;
+  return { card, scroller, calls };
+}
+
+test("folding a step scrolls the next open step under the sticky bar, smoothly", async () => {
+  const { card, calls } = scrolling({ tops: { 1: 100, 2: 900 } });
+  card._checkedSteps.add(0);
+  await click(card, "step-check", 1);
+  assert.equal(JSON.stringify(calls), '[{"top":1132,"behavior":"smooth"}]');
+});
+
+test("the scroll target is divided by the display scale", async () => {
+  const { card, calls } = scrolling({ tops: { 1: 100, 2: 900 } });
+  card._zoomScale = 2;
+  await click(card, "step-check", 1);
+  assert.equal(calls[0].top, 300 + (900 - 68) / 2);
+});
+
+test("reduced motion jumps instead of animating", async () => {
+  const { card, scroller, calls } = scrolling({ tops: { 1: 100, 2: 900 }, calm: true });
+  await click(card, "step-check", 1);
+  assert.equal(calls.length, 0);
+  assert.equal(scroller.scrollTop, 300 + 900 - 68);
+});
+
+test("no scroll for peek, untick, a step already in view, or when no open step is left", async () => {
+  const far = { 1: 100, 2: 900, 3: 900 };
+  let ctx = scrolling({ tops: far });
+  ctx.card._checkedSteps.add(1);
+  await click(ctx.card, "step-peek", 1);
+  await click(ctx.card, "step-done", 1);
+  assert.equal(ctx.calls.length, 0, "peek and untick stay put");
+  ctx = scrolling({ tops: { 1: 100, 2: 200 } });
+  await click(ctx.card, "step-check", 1);
+  assert.equal(ctx.calls.length, 0, "the next step is fully visible already");
+  ctx = scrolling({ tops: far });
+  for (const k of [0, 2, 3]) ctx.card._checkedSteps.add(k);
+  await click(ctx.card, "step-check", 1);
+  assert.equal(ctx.calls.length, 0, "nothing is left to read");
+});
+
+test("a re-render with a dialog open never scrolls the page behind it", () => {
+  const cards = loadCards();
+  const scrolled = [];
+  cards.document.scrollingElement = { scrollBy: (x, y) => scrolled.push([x, y]) };
+  const card = makeCard(cards);
+  const queue = [120, -742];
+  card.getBoundingClientRect = () => ({ top: queue.shift() });
+  card._applyDisplayScale = () => false;
+  card._modal = "recipe";
+  card._detail = structuredClone(recipe);
+  const root = card.shadowRoot;
+  const query = root.querySelector;
+  root.querySelector = (s) => (s === "ha-card" ? { replaceWith() {} } : query(s));
+  card._render();
+  assert.deepEqual(scrolled, []);
+});

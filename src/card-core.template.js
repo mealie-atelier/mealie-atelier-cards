@@ -1996,7 +1996,8 @@ class MealieAtelierCard extends HTMLElement {
       if (card) card.replaceWith(template.content.firstElementChild);
       else this.shadowRoot.appendChild(template.content.firstElementChild);
     }
-    if (topBefore !== null) {
+    // Never while a dialog is open: its scroller is not the page, and scrollBy would move the page behind it.
+    if (topBefore !== null && !this._modal) {
       const drift = this.getBoundingClientRect().top - topBefore;
       if (Math.abs(drift) > 1) scrollParent(this)?.scrollBy(0, drift);
     }
@@ -2805,6 +2806,50 @@ class MealieAtelierCard extends HTMLElement {
     };
     requestAnimationFrame(() => requestAnimationFrame(restore));
   }
+  /** The scrolling ancestor of a step row: the dialog, or its text column in the landscape split. */
+  _stepScroller(row) {
+    const root = this.shadowRoot;
+    let scroller = row.parentElement;
+    while (scroller && scroller !== root) {
+      const overflow = globalThis.getComputedStyle?.(scroller)?.overflowY;
+      if (
+        (overflow === "auto" || overflow === "scroll") &&
+        scroller.scrollHeight > scroller.clientHeight + 1
+      )
+        break;
+      scroller = scroller.parentElement;
+    }
+    return scroller && scroller !== root ? scroller : null;
+  }
+  /**
+   * After a tap folded a step: bring the first open step behind it to the top of the scroller, just
+   * below the sticky dialog bar. Nothing when no open step follows or it is already fully in view.
+   */
+  _scrollToNextOpenStep(n) {
+    const root = this.shadowRoot;
+    let next = -1;
+    for (let k = n + 1; k < (this._detail?.recipeInstructions || []).length; k++)
+      if (!this._checkedSteps.has(k)) {
+        next = k;
+        break;
+      }
+    if (next < 0) return;
+    const row = root.querySelector(`.recipe-step-row[data-step="${next}"]`);
+    const scroller = row && this._stepScroller(row);
+    if (!scroller) return;
+    const box = scroller.getBoundingClientRect(),
+      rect = row.getBoundingClientRect();
+    const strip = root.querySelector(".modal > .modal-bar-title")?.getBoundingClientRect?.();
+    const top = Math.max(box.top, strip?.bottom ?? box.top) + 8;
+    if (rect.top >= top && rect.bottom <= box.bottom) return;
+    const wanted = scroller.scrollTop + (rect.top - top) / this._displayScale();
+    const calm =
+      root.querySelector(".atelier.motion-off") ||
+      globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (!calm && typeof scroller.scrollTo === "function")
+      scroller.scrollTo({ top: wanted, behavior: "smooth" });
+    else scroller.scrollTop = wanted;
+  }
   /**
    * Run `render` and keep the top edge of step `i` where it was on screen, so folding or expanding a
    * step above or at the reading position does not move the text. `focusSelector` gets focus back.
@@ -2817,18 +2862,9 @@ class MealieAtelierCard extends HTMLElement {
     const row = root.querySelector(sel);
     if (row && Number.isFinite(before)) {
       const delta = row.getBoundingClientRect().top - before;
-      let scroller = row.parentElement;
-      while (scroller && scroller !== root) {
-        const overflow = globalThis.getComputedStyle?.(scroller)?.overflowY;
-        if (
-          (overflow === "auto" || overflow === "scroll") &&
-          scroller.scrollHeight > scroller.clientHeight + 1
-        )
-          break;
-        scroller = scroller.parentElement;
-      }
+      const scroller = this._stepScroller(row);
       let clamped = false;
-      if (scroller && scroller !== root && Math.abs(delta) > 0.5) {
+      if (scroller && Math.abs(delta) > 0.5) {
         const wanted = scroller.scrollTop + delta / this._displayScale();
         scroller.scrollTop = wanted;
         clamped = Math.abs(scroller.scrollTop - wanted) > 1;
@@ -3678,6 +3714,7 @@ class MealieAtelierCard extends HTMLElement {
         () => this._render(),
         action === "step-check" ? null : `[data-action="${action}"][data-value="${n}"]`,
       );
+      if (action !== "step-peek" && !done) this._scrollToNextOpenStep(n);
       return;
     }
     if (action === "recipe-favorites") {
