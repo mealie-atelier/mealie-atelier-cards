@@ -83,3 +83,17 @@ test("the web app keeps the icon row clear of the iOS status bar when the menu i
     /@container atelier-card \(max-width: 920px\) \{\s*:host\(\[data-web-app\]\) \.atelier\.menu-hidden \.topbar\.is-minimal \{\s*margin-top: env\(safe-area-inset-top, 0px\);/,
   );
 });
+
+test("on a phone the search launcher is as tall as the toolbar buttons beside it", () => {
+  const css = readFileSync(
+    new URL("../src/design-system/control-refinement.css", import.meta.url),
+    "utf8",
+  );
+  const at = css.indexOf(
+    ".atelier .topbar .toolbar .icon-btn,\n  .atelier .topbar .toolbar button.command-launch {",
+  );
+  assert.ok(at > 0);
+  const body = css.slice(at, css.indexOf("}", at));
+  assert.match(body, /min-height: 44px/);
+  assert.match(body, /height: 44px/);
+});

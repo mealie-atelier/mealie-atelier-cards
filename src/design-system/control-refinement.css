@@ -225,9 +225,11 @@
     flex: 0 0 auto;
     gap: var(--ds-space-1);
   }
+  /* button.command-launch outranks the touch hit-area rule in controls.css, which made it 48 px. */
   .atelier .topbar .toolbar .icon-btn,
-  .atelier .topbar .command-launch {
+  .atelier .topbar .toolbar button.command-launch {
     min-width: 44px;
+    min-height: 44px;
     width: 44px;
     height: 44px;
     flex: 0 0 44px;
