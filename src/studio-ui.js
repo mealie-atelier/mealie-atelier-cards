@@ -1306,10 +1306,116 @@ const STUDIO_READ_STOPPERS = new Set([
 ]);
 /** Silence the step narration and reset the read-aloud button (no render, callers render). */
 MealieAtelierCard.prototype._stopReading = function () {
+  this._speakToken = (this._speakToken || 0) + 1;
   if (typeof speechSynthesis !== "undefined" && "speechSynthesis" in window)
     speechSynthesis.cancel();
+  if (this._readAudio) {
+    try {
+      this._readAudio.pause();
+    } catch {
+      /* the element is gone already */
+    }
+    this._readAudio = null;
+  }
+  if (this._readPlayer) {
+    // Best effort: a speaker keeps talking after the call returned, so ask it to stop.
+    this._hass
+      ?.callService?.("media_player", "media_stop", { entity_id: this._readPlayer })
+      ?.catch?.(() => {});
+    this._readPlayer = null;
+  }
   this._readSpeaking = false;
   this._readStep = null;
+};
+/**
+ * Read text aloud. The configured Home Assistant TTS engine wins: on the speaker when a media
+ * player is set, otherwise in this browser. Any failure falls back once to the device voice.
+ * `track` ties the read-aloud button state (active while speaking) to this playback.
+ */
+MealieAtelierCard.prototype._speak = function (text, track = false) {
+  const message = String(text || "").slice(0, 1200);
+  this._stopReading();
+  const token = this._speakToken;
+  const config = this._config || {};
+  const engine = String(config.cooking_tts_engine || "");
+  const player = String(config.cooking_media_player || "");
+  const isDe = this._language === "de";
+  const done = () => {
+    if (token !== this._speakToken || !track || !this._readSpeaking) return;
+    this._readSpeaking = false;
+    this._readAudio = null;
+    this._render();
+  };
+  const deviceVoice = () => {
+    if (!("speechSynthesis" in window)) return false;
+    const utterance = new SpeechSynthesisUtterance(message);
+    utterance.lang = this.t(isDe ? "studioSpeechDe" : "studioSpeechEn");
+    utterance.rate = 0.91;
+    utterance.onstart = () => {
+      if (token !== this._speakToken || !track) return;
+      this._readSpeaking = true;
+      this._render();
+    };
+    utterance.onend = done;
+    utterance.onerror = done;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(utterance);
+    return true;
+  };
+  const fallback = () => {
+    if (token !== this._speakToken) return;
+    this._readAudio = null;
+    this._readPlayer = null;
+    if (track) this._readSpeaking = false;
+    this._flash(this.t("studioTtsFallback"), "error");
+    if (!deviceVoice()) this._flash(this.t("studioReadUnsupported"), "error");
+    if (track) this._render();
+  };
+  if (!this._hass || !/^tts\.[a-z0-9_]+$/i.test(engine)) {
+    if (!deviceVoice() && track) this._flash(this.t("studioReadUnsupported"), "error");
+    return;
+  }
+  const language = isDe ? "de" : "en";
+  if (track) {
+    this._readSpeaking = true;
+    this._render();
+  }
+  if (/^media_player\.[a-z0-9_]+$/i.test(player) && this._hass.callService) {
+    this._readPlayer = player;
+    Promise.resolve()
+      .then(() =>
+        this._hass.callService("tts", "speak", {
+          entity_id: engine,
+          media_player_entity_id: player,
+          message,
+          language,
+          cache: false,
+        }),
+      )
+      .catch(fallback);
+    return;
+  }
+  // Unlock the element inside the click (iOS only plays audio started from a gesture).
+  // shortcut: a silent clip unlocks it, upgrade to a shared AudioContext if a platform still blocks it.
+  const audio = new Audio(
+    "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=",
+  );
+  this._readAudio = audio;
+  const unlocked = audio.play?.();
+  unlocked?.catch?.(() => {});
+  Promise.resolve()
+    .then(() => this._hass.callApi("POST", "tts_get_url", { engine_id: engine, message, language }))
+    .then(async (result) => {
+      if (token !== this._speakToken) return;
+      const path = String(result?.path || result?.url || "");
+      if (!path) throw Error("no audio url");
+      // A relative path (the HA proxy path) needs no token and resolves against this origin.
+      audio.src = new URL(path, window.location.origin).href;
+      audio.onended = done;
+      audio.onerror = fallback;
+      await audio.play();
+    })
+    .catch(fallback);
 };
 MealieAtelierCard.prototype._handleClick = async function (event) {
   const el = event.target?.closest?.("[data-action]");
@@ -1645,15 +1751,14 @@ MealieAtelierCard.prototype._handleClick = async function (event) {
       this._render();
       return;
     }
-    if (["studio-ha-scene", "studio-ha-quiet", "studio-ha-tts"].includes(action)) {
+    if (["studio-ha-scene", "studio-ha-quiet"].includes(action)) {
       if (!this._hass?.callService) {
         this._flash(this.t("studioOnlyHomeAssistant"));
         return;
       }
       const config = this._config || {};
       const scene = String(config.cooking_scene || ""),
-        player = String(config.cooking_media_player || ""),
-        engine = String(config.cooking_tts_engine || "");
+        player = String(config.cooking_media_player || "");
       const valid = (entity, domain) =>
         new RegExp("^" + domain + "\\.[a-z0-9_]+$", "i").test(entity);
       try {
@@ -1664,20 +1769,7 @@ MealieAtelierCard.prototype._handleClick = async function (event) {
             entity_id: player,
             volume_level: Math.max(0, Math.min(1, Number(config.cooking_volume) || 0.18)),
           });
-        else if (
-          action === "studio-ha-tts" &&
-          valid(engine, "tts") &&
-          valid(player, "media_player")
-        ) {
-          const step = instructionText(asArray(this._detail?.recipeInstructions)[this._cookIndex]);
-          if (!step) throw Error(this.t("studioNoStep"));
-          await this._hass.callService("tts", "speak", {
-            entity_id: engine,
-            media_player_entity_id: player,
-            message: step.slice(0, 1200),
-            cache: false,
-          });
-        } else throw Error(this.t("studioDeviceInvalid"));
+        else throw Error(this.t("studioDeviceInvalid"));
         this._flash(this.t("studioConfirmAvailable"));
       } catch (error) {
         this._flash(
@@ -1691,32 +1783,15 @@ MealieAtelierCard.prototype._handleClick = async function (event) {
     if (action === "studio-read-step") {
       if (!this._detail) return;
       const step = instructionText(asArray(this._detail.recipeInstructions)[this._cookIndex]);
-      if ("speechSynthesis" in window) {
-        const wasSpeaking = this._readSpeaking;
-        speechSynthesis.cancel();
+      // A second press stops the reading.
+      if (this._readSpeaking) {
+        this._stopReading();
         this._readStep = this._cookIndex;
-        // A second press stops the reading.
-        if (wasSpeaking) {
-          this._readSpeaking = false;
-          this._render();
-          return;
-        }
-        const utterance = new SpeechSynthesisUtterance(step);
-        utterance.lang = this.t(this._language === "de" ? "studioSpeechDe" : "studioSpeechEn");
-        utterance.rate = 0.91;
-        const stop = () => {
-          if (!this._readSpeaking) return;
-          this._readSpeaking = false;
-          this._render();
-        };
-        utterance.onstart = () => {
-          this._readSpeaking = true;
-          this._render();
-        };
-        utterance.onend = stop;
-        utterance.onerror = stop;
-        speechSynthesis.speak(utterance);
-      } else this._flash(this.t("studioReadUnsupported"), "error");
+        this._render();
+        return;
+      }
+      this._speak(step, true);
+      this._readStep = this._cookIndex;
       return;
     }
     if (action === "studio-voice-command") {
@@ -1751,12 +1826,7 @@ MealieAtelierCard.prototype._handleClick = async function (event) {
           );
           const answer = matched ? this._servingsRow(matched) : this.t("studioIngredientNoMatch");
           this._flash(answer);
-          if ("speechSynthesis" in window) {
-            speechSynthesis.cancel();
-            const u = new SpeechSynthesisUtterance(answer);
-            u.lang = this.t(isGerman ? "studioSpeechDe" : "studioSpeechEn");
-            speechSynthesis.speak(u);
-          }
+          this._speak(answer);
         } else if (
           isGerman
             ? word("weiter|nächster|nächste").test(speech)
