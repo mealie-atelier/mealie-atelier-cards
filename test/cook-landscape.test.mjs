@@ -100,3 +100,14 @@ test("a timer name on a landscape phone stays whole on one line instead of break
   assert.match(body, /white-space: nowrap/);
   assert.match(body, /text-overflow: ellipsis/);
 });
+
+test("the smallest landscape phones give the panel column half the width", () => {
+  const at = style.indexOf(
+    "@media (orientation: landscape) and (max-height: 700px) and (max-width: 760px)",
+  );
+  assert.ok(at > 0);
+  assert.match(
+    style.slice(at, at + 400),
+    /grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1\.04fr\)/,
+  );
+});

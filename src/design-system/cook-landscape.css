@@ -260,3 +260,11 @@
     text-overflow: ellipsis;
   }
 }
+
+/* The smallest landscape phones (667 px wide): the panel column gets half the width, so the tools
+   and a timer name fit; the step text keeps the other half and scrolls. */
+@media (orientation: landscape) and (max-height: 700px) and (max-width: 760px) {
+  .atelier .modal.large:has(.cook-layout) > .cook-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+  }
+}
