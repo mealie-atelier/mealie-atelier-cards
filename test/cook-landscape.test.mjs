@@ -91,3 +91,12 @@ test("the phone dialog height follows the display size zoom", () => {
   );
   assert.match(css, /height: calc\(100dvh \/ var\(--at-zoom, 1\)\);/);
 });
+
+test("a timer name on a landscape phone stays whole on one line instead of breaking mid-word", () => {
+  const body = rules(style, ".atelier .modal.large:has(.cook-layout) .cook-timer-copy strong").join(
+    "",
+  );
+  assert.match(body, /hyphens: manual/);
+  assert.match(body, /white-space: nowrap/);
+  assert.match(body, /text-overflow: ellipsis/);
+});

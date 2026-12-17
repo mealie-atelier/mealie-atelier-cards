@@ -251,4 +251,12 @@
   .atelier .modal.large:has(.cook-layout) .cook-timer-copy small {
     display: none;
   }
+  /* A timer name stays whole on one line; the full name is in the title attribute. */
+  .atelier .modal.large:has(.cook-layout) .cook-timer-copy strong {
+    hyphens: manual;
+    overflow-wrap: normal;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
