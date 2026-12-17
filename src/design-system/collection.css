@@ -51,3 +51,10 @@
   min-height: 0;
   padding-block: 0;
 }
+/* The web app runs under the iOS status bar (viewport-fit=cover); without the rail, which carried
+   the safe-area inset on narrow screens, the icon row takes it. Wide screens pad .main already. */
+@container atelier-card (max-width: 920px) {
+  :host([data-web-app]) .atelier.menu-hidden .topbar.is-minimal {
+    margin-top: env(safe-area-inset-top, 0px);
+  }
+}

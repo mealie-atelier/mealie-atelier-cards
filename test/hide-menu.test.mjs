@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { loadCards, makeCard } from "./support/card-harness.mjs";
 
@@ -73,4 +74,12 @@ test("the editor checkbox emits hide_menu", () => {
     target: { dataset: { key: "hide_menu" }, checked: true, type: "checkbox" },
   });
   assert.equal(last.hide_menu, true);
+});
+
+test("the web app keeps the icon row clear of the iOS status bar when the menu is hidden", () => {
+  const css = readFileSync(new URL("../dist/mealie-atelier-cards.js", import.meta.url), "utf8");
+  assert.match(
+    css,
+    /@container atelier-card \(max-width: 920px\) \{\s*:host\(\[data-web-app\]\) \.atelier\.menu-hidden \.topbar\.is-minimal \{\s*margin-top: env\(safe-area-inset-top, 0px\);/,
+  );
 });

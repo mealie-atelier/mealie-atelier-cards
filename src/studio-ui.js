@@ -1202,7 +1202,7 @@ MealieAtelierCard.prototype._modalHtml = function () {
   if (this._modal === "cook" && this._detail) {
     const session = this._studio?.family?.session;
     const connected = session?.slug === this._detail.slug;
-    const voice = `<div class="studio-cook-tools"><button class="btn${this._readSpeaking ? " is-active" : ""}" data-action="studio-read-step" aria-pressed="${this._readSpeaking ? "true" : "false"}">${icon("book", 14)} ${toolLabel(this._readSpeaking, this.t("studioReadStepLabel"), this.t("studioReadSpeaking"))}</button><button class="btn${this._voiceListening ? " is-active" : ""}" data-action="studio-voice-command" aria-pressed="${this._voiceListening ? "true" : "false"}">${icon("spark", 14)} ${toolLabel(this._voiceListening, this.t("studioVoiceCommandLabel"), this.t("studioVoiceListening"))}</button><button class="btn" data-action="studio-replacement">${icon("refresh", 14)} ${this.t("studioReplacementLabel")}</button>${this._hass?.callService && /^scene\.[a-z0-9_]+$/i.test(this._config.cooking_scene || "") ? `<button class="btn" data-action="studio-ha-scene">${icon("sun", 14)} ${this.t("studioCookingLight")}</button>` : ""}${this._hass?.callService && /^media_player\.[a-z0-9_]+$/i.test(this._config.cooking_media_player || "") ? `<button class="btn" data-action="studio-ha-quiet">${icon("volume", 14)} ${this.t("studioLowerMusic")}</button>` : ""}${this._hass?.callService && /^tts\.[a-z0-9_]+$/i.test(this._config.cooking_tts_engine || "") && /^media_player\.[a-z0-9_]+$/i.test(this._config.cooking_media_player || "") ? `<button class="btn" data-action="studio-ha-tts">${icon("volume", 14)} ${this.t("studioSpeakerLabel")}</button>` : ""}${connected ? `<span class="studio-shared-note">● ${this.t("studioSharedFamily")}</span>` : ""}</div>${this._aiSwap ? `<div class="studio-swap">${esc(this._aiSwap)}</div>` : ""}`;
+    const voice = `<div class="studio-cook-tools"><button class="btn${this._readSpeaking ? " is-active" : ""}" data-action="studio-read-step" aria-pressed="${this._readSpeaking ? "true" : "false"}">${icon("book", 14)} ${toolLabel(this._readSpeaking, this.t("studioReadStepLabel"), this.t("studioReadSpeaking"))}</button><button class="btn${this._voiceListening ? " is-active" : ""}" data-action="studio-voice-command" aria-pressed="${this._voiceListening ? "true" : "false"}">${icon("spark", 14)} ${toolLabel(this._voiceListening, this.t("studioVoiceCommandLabel"), this.t("studioVoiceListening"))}</button><button class="btn" data-action="studio-replacement">${icon("refresh", 14)} ${this.t("studioReplacementLabel")}</button>${this._hass?.callService && /^scene\.[a-z0-9_]+$/i.test(this._config.cooking_scene || "") ? `<button class="btn" data-action="studio-ha-scene">${icon("sun", 14)} ${this.t("studioCookingLight")}</button>` : ""}${this._hass?.callService && /^media_player\.[a-z0-9_]+$/i.test(this._config.cooking_media_player || "") ? `<button class="btn" data-action="studio-ha-quiet">${icon("volume", 14)} ${this.t("studioLowerMusic")}</button>` : ""}${connected ? `<span class="studio-shared-note">● ${this.t("studioSharedFamily")}</span>` : ""}</div>${this._aiSwap ? `<div class="studio-swap">${esc(this._aiSwap)}</div>` : ""}`;
     html = html.replace(/<section class="cook-utility"[^>]*>/, (open) => open + voice);
     if (connected && session.timers.length) {
       html = html.replace(/<div class="cook-timers-empty">.*?<\/div>/s, "");
@@ -1317,13 +1317,6 @@ MealieAtelierCard.prototype._stopReading = function () {
     }
     this._readAudio = null;
   }
-  if (this._readPlayer) {
-    // Best effort: a speaker keeps talking after the call returned, so ask it to stop.
-    this._hass
-      ?.callService?.("media_player", "media_stop", { entity_id: this._readPlayer })
-      ?.catch?.(() => {});
-    this._readPlayer = null;
-  }
   this._readSpeaking = false;
   this._readStep = null;
 };
@@ -1334,7 +1327,10 @@ MealieAtelierCard.prototype._stopReading = function () {
  */
 MealieAtelierCard.prototype._speak = function (text, track = false) {
   const message = String(text || "").slice(0, 1200);
+  const wasReading = this._readSpeaking;
   this._stopReading();
+  // A voice answer that cut the read-aloud short resets its button.
+  if (wasReading && !track) this._render();
   const token = this._speakToken;
   const config = this._config || {};
   const engine = String(config.cooking_tts_engine || "");
@@ -1365,7 +1361,6 @@ MealieAtelierCard.prototype._speak = function (text, track = false) {
   const fallback = () => {
     if (token !== this._speakToken) return;
     this._readAudio = null;
-    this._readPlayer = null;
     if (track) this._readSpeaking = false;
     this._flash(this.t("studioTtsFallback"), "error");
     if (!deviceVoice()) this._flash(this.t("studioReadUnsupported"), "error");
@@ -1376,12 +1371,9 @@ MealieAtelierCard.prototype._speak = function (text, track = false) {
     return;
   }
   const language = isDe ? "de" : "en";
-  if (track) {
-    this._readSpeaking = true;
-    this._render();
-  }
+  // The speaker reports no end of speech, so it is sent and forgotten: the button does not stay
+  // pressed, and stopping never touches the player (it may play music again afterwards).
   if (/^media_player\.[a-z0-9_]+$/i.test(player) && this._hass.callService) {
-    this._readPlayer = player;
     Promise.resolve()
       .then(() =>
         this._hass.callService("tts", "speak", {
@@ -1394,6 +1386,10 @@ MealieAtelierCard.prototype._speak = function (text, track = false) {
       )
       .catch(fallback);
     return;
+  }
+  if (track) {
+    this._readSpeaking = true;
+    this._render();
   }
   // Unlock the element inside the click (iOS only plays audio started from a gesture).
   // shortcut: a silent clip unlocks it, upgrade to a shared AudioContext if a platform still blocks it.

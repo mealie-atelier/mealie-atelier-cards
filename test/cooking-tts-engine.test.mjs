@@ -133,3 +133,26 @@ test("the engine text is capped at 1200 characters", async () => {
   await settle();
   assert.equal(calls.api[0][2].message.length, 1200);
 });
+
+test("speaking on the speaker leaves the button free and never stops the player's music", async () => {
+  const { card, calls } = setup({
+    config: { cooking_tts_engine: "tts.piper", cooking_media_player: "media_player.kitchen" },
+  });
+  await click(card, "studio-read-step");
+  await settle();
+  assert.equal(card._readSpeaking, false);
+  card._stopReading();
+  assert.deepEqual(
+    calls.service.map((c) => `${c[0]}.${c[1]}`),
+    ["tts.speak"],
+  );
+});
+
+test("the cook tools have no separate speaker button: read aloud already uses the speaker", () => {
+  const { card } = setup({
+    config: { cooking_tts_engine: "tts.piper", cooking_media_player: "media_player.kitchen" },
+  });
+  const html = card._modalHtml();
+  assert.ok(html.includes('data-action="studio-read-step"'));
+  assert.ok(!html.includes("studio-ha-tts"));
+});
