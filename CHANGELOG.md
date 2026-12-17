@@ -4,8 +4,19 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ## [Unreleased]
 
+### Added
+
+- New option "Hide the menu bar" for small kitchen screens. Views stay one tap away in the search, settings in the top right corner.
+
+### Changed
+
+- Cooking mode in landscape puts the tools and kitchen timers under the photo, so the step text on the right gets the full height.
+- Folding a recipe step moves the view to the next open step.
+
 ### Fixed
 
+- Read aloud uses the Home Assistant voice set in the card, on the media player if one is set, instead of always the device voice.
+- Folding a recipe step no longer jumps the page back to the top.
 - Photos stay visible on a dashboard left open for hours and no longer make Home Assistant report failed login attempts.
 
 ## [0.16.0] - 2026-12-16
