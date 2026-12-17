@@ -208,14 +208,27 @@ const STYLE = `<style>
 // re-renders on the browser cache instead of reloading every photo; a new photo changes `image`.
 const IMAGE_SRC_TTL = 90 * 60 * 1000;
 const imageSrcCache = new Map();
+// Requesting an expired signature makes Home Assistant log a failed login attempt, so such a URL
+// is never put into the page. URLs without a readable expiry (demo, web app) count as valid.
+function signatureExpired(src) {
+  const payload = /[?&]authSig=[^&.]+\.([^&.]+)\./.exec(src)?.[1];
+  if (!payload) return false;
+  try {
+    const { exp } = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
+    return exp * 1000 <= Date.now();
+  } catch {
+    return false;
+  }
+}
 function stableImageSrc(recipe) {
   const src = imageOk(recipe?.imageUrl);
-  if (!src || !recipe?.image) return src;
+  if (!src || !recipe?.image) return signatureExpired(src) ? "" : src;
   // The signed path names the entry and the recipe; the photo hash changes with a new photo.
   const key = `${src.split("?")[0]}:${recipe.image}`;
   const now = Date.now();
   const hit = imageSrcCache.get(key);
-  if (hit && now - hit.at < IMAGE_SRC_TTL) return hit.src;
+  if (hit && now - hit.at < IMAGE_SRC_TTL && !signatureExpired(hit.src)) return hit.src;
+  if (signatureExpired(src)) return "";
   if (imageSrcCache.size > 2000) imageSrcCache.clear();
   imageSrcCache.set(key, { src, at: now });
   return src;
@@ -361,7 +374,9 @@ function plainMarkdown(text, { links = true } = {}) {
     .replace(/(?<!\w)_([^_\s][^_\n]*?)_(?!\w)/g, "$1");
 }
 function instructionImages(row) {
-  return asArray(row?.imageUrls).map(imageOk).filter(Boolean);
+  return asArray(row?.imageUrls)
+    .map(imageOk)
+    .filter((src) => src && !signatureExpired(src));
 }
 function dayString(locale, day, opts) {
   return new Intl.DateTimeFormat(locale, opts).format(day);
@@ -451,7 +466,10 @@ class MealieAtelierCard extends HTMLElement {
     /** The remembered-dialog entry this card last wrote ("" when it holds none), so it never erases another card's. */
     this._recipeRemembered = "";
     this._boundVisibility = () => {
-      if (document.visibilityState === "visible") this._wakeLock.resume();
+      if (document.visibilityState === "visible") {
+        this._wakeLock.resume();
+        this._refreshIfStale();
+      }
       // The screen goes off: note the open recipe with its scroll, in case the page is discarded.
       else this._recipeRemember({ hidden: true });
     };
@@ -726,7 +744,15 @@ class MealieAtelierCard extends HTMLElement {
     if (this._hass && !this._didLoad) {
       this._didLoad = true;
       this._refresh();
+    } else {
+      // Home Assistant re-attaches the same element after a long time in the background.
+      this._refreshIfStale();
     }
+  }
+  /** Fetches again once the signed photo URLs are about to expire. */
+  _refreshIfStale() {
+    if (this._hass && this._fetchedAt && Date.now() - this._fetchedAt > IMAGE_SRC_TTL)
+      void this._refresh();
   }
   disconnectedCallback() {
     this._hostSizeObserver?.disconnect();
@@ -1204,6 +1230,7 @@ class MealieAtelierCard extends HTMLElement {
         await this._refreshNative();
       } else {
         this._providerActive = "atelier";
+        this._fetchedAt = Date.now();
         const recipesPayload = this._recipesPayload();
         const calls = [
           this._ws("recipes", recipesPayload),

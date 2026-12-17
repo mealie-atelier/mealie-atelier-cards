@@ -66,6 +66,7 @@ export function loadCards({
     Intl,
     Date,
     URL,
+    atob,
     URLSearchParams,
     Promise,
     Map,
