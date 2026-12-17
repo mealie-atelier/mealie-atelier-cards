@@ -88,7 +88,7 @@ function measureCooking(chrome, width, height, text, timers) {
   card._cookIndex = 0;
   card._render();
   await new Promise((resolve) => setTimeout(resolve, 600));
-  const box = (selector) => { const e = card.shadowRoot.querySelector(selector); if (!e) return null; const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; };
+  const box = (selector) => { const e = card.shadowRoot.querySelector(selector); if (!e) return null; const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
   document.getElementById("out").textContent = JSON.stringify({
     vh: innerHeight, utility: box(".cook-utility"), actions: box(".cook-actions"), stage: box(".cook-stage"),
   });
@@ -142,6 +142,16 @@ test("the timer panel and the Back and Next bar are on screen for every step len
           `${label}: bar bottom ${m.actions.bottom} within ${m.vh}`,
         );
         assert.ok(m.utility.top >= 0, `${label}: panel top on screen`);
+        if (width > height) {
+          // Landscape with two columns: the panel sits under the photo, beside the text and the bar.
+          assert.ok(
+            m.utility.right <= m.stage.left + 1 && m.utility.right <= m.actions.left + 1,
+            `${label}: panel right ${m.utility.right} left of the text ${m.stage.left}`,
+          );
+          assert.ok(m.utility.bottom <= m.vh + 0.5, `${label}: panel bottom on screen`);
+          assert.ok(m.stage.bottom <= m.actions.top + 1, `${label}: text ends above the bar`);
+          continue;
+        }
         assert.ok(
           m.utility.bottom <= m.actions.top + 1,
           `${label}: panel bottom ${m.utility.bottom} clears the bar top ${m.actions.top}`,
