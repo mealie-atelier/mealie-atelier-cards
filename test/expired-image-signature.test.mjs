@@ -24,3 +24,20 @@ test("a signed photo URL that is still valid renders", () => {
   const url = signed(Math.floor(Date.now() / 1000) + 3600);
   assert.deepEqual(photos(url), [url]);
 });
+
+test("returning to the page fetches again only when the data is old", () => {
+  const cards = loadCards();
+  const card = makeCard(cards);
+  let fetches = 0;
+  card._refresh = () => fetches++;
+  card._wakeLock = { resume() {} };
+  cards.document.visibilityState = "visible";
+
+  card._fetchedAt = Date.now() - 10 * 60 * 1000;
+  card._boundVisibility();
+  assert.equal(fetches, 0);
+
+  card._fetchedAt = Date.now() - 100 * 60 * 1000;
+  card._boundVisibility();
+  assert.equal(fetches, 1);
+});
