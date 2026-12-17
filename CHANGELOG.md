@@ -6,7 +6,7 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ### Fixed
 
-- Returning to a card after its signed photo links expired (2 hours) fetches fresh ones instead of requesting the old links, which Home Assistant reported as failed login attempts.
+- Photos stay visible on a dashboard left open for hours and no longer make Home Assistant report failed login attempts.
 
 ## [0.16.0] - 2026-12-16
 

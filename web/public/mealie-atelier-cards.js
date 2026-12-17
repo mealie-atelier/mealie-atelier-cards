@@ -250,7 +250,8 @@ const imageOk = (v) =>
     v.startsWith("/api/mealie_atelier/recipe_asset/") ||
     v.startsWith("/api/image/") ||
     /^\/api\/recipe-asset\/[A-Za-z0-9_-]{1,150}\/[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(v) ||
-    /^\.\.?\/(food|photos)\/[a-z0-9-]+\.webp$/.test(v))
+    /^\.\.?\/(food|photos)\/[a-z0-9-]+\.webp$/.test(v)) &&
+  !signatureExpired(v)
     ? v
     : "";
 /** Where an open recipe or cooking dialog is remembered, so a reload (a phone that locked) can bring it back. */
@@ -15289,27 +15290,27 @@ ha-card {
 // re-renders on the browser cache instead of reloading every photo; a new photo changes `image`.
 const IMAGE_SRC_TTL = 90 * 60 * 1000;
 const imageSrcCache = new Map();
-// Requesting an expired signature makes Home Assistant log a failed login attempt, so such a URL
-// is never put into the page. URLs without a readable expiry (demo, web app) count as valid.
-function signatureExpired(src) {
+// Requesting an expired signature makes Home Assistant log a failed login attempt, so imageOk never
+// passes such a URL on (photo, step photo, print, preload). URLs without a readable expiry (demo,
+// web app, native Mealie) count as valid.
+function signatureExpired(src, marginMs = 0) {
   const payload = /[?&]authSig=[^&.]+\.([^&.]+)\./.exec(src)?.[1];
   if (!payload) return false;
   try {
     const { exp } = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
-    return exp * 1000 <= Date.now();
+    return exp * 1000 - marginMs <= Date.now();
   } catch {
     return false;
   }
 }
 function stableImageSrc(recipe) {
   const src = imageOk(recipe?.imageUrl);
-  if (!src || !recipe?.image) return signatureExpired(src) ? "" : src;
+  if (!src || !recipe?.image) return src;
   // The signed path names the entry and the recipe; the photo hash changes with a new photo.
   const key = `${src.split("?")[0]}:${recipe.image}`;
   const now = Date.now();
   const hit = imageSrcCache.get(key);
   if (hit && now - hit.at < IMAGE_SRC_TTL && !signatureExpired(hit.src)) return hit.src;
-  if (signatureExpired(src)) return "";
   if (imageSrcCache.size > 2000) imageSrcCache.clear();
   imageSrcCache.set(key, { src, at: now });
   return src;
@@ -15455,9 +15456,7 @@ function plainMarkdown(text, { links = true } = {}) {
     .replace(/(?<!\w)_([^_\s][^_\n]*?)_(?!\w)/g, "$1");
 }
 function instructionImages(row) {
-  return asArray(row?.imageUrls)
-    .map(imageOk)
-    .filter((src) => src && !signatureExpired(src));
+  return asArray(row?.imageUrls).map(imageOk).filter(Boolean);
 }
 function dayString(locale, day, opts) {
   return new Intl.DateTimeFormat(locale, opts).format(day);
@@ -15999,7 +15998,11 @@ class MealieAtelierCard extends HTMLElement {
     if (this.isConnected && !this._didLoad) {
       this._didLoad = true;
       this._refresh();
-    } else if (
+      return;
+    }
+    // A wall tablet stays visible for days: Home Assistant's state updates are its clock.
+    if (this.isConnected && document.visibilityState !== "hidden") this._refreshIfStale();
+    if (
       this.isConnected &&
       ((this._design.theme === "auto" && darkBefore !== value?.themes?.darkMode) ||
         // A live language switch re-renders everything, an open cook dialog included. The cook
@@ -16108,10 +16111,49 @@ class MealieAtelierCard extends HTMLElement {
       this._refreshIfStale();
     }
   }
-  /** Fetches again once the signed photo URLs are about to expire. */
+  /**
+   * Fetches again once the signed photo URLs are about to expire. A failed fetch leaves the old time,
+   * so it is tried again, at most once a minute.
+   */
   _refreshIfStale() {
-    if (this._hass && this._fetchedAt && Date.now() - this._fetchedAt > IMAGE_SRC_TTL)
-      void this._refresh();
+    const now = Date.now();
+    if (!this._hass || !this._fetchedAt) return;
+    if (now - this._fetchedAt <= IMAGE_SRC_TTL && !this._detailPhotosEndSoon()) return;
+    if (now - (this._staleTriedAt || 0) < 60 * 1000) return;
+    this._staleTriedAt = now;
+    void this._refresh();
+  }
+  /**
+   * The open recipe, cooking or print dialog holds photo URLs that expire within half an hour. It was
+   * fetched on its own, so a list fetch in between does not renew them.
+   */
+  _detailPhotosEndSoon() {
+    if (!["recipe", "cook", "print"].includes(this._modal) || !this._detail) return false;
+    return [
+      this._detail.imageUrl,
+      ...asArray(this._detail.recipeInstructions).flatMap((step) => asArray(step?.imageUrls)),
+    ].some((src) => typeof src === "string" && signatureExpired(src, 30 * 60 * 1000));
+  }
+  /** An open dialog gets the fresh photo URLs too, and nothing else of it changes. */
+  async _refreshDetailImages() {
+    const slug = this._detail?.slug;
+    if (!slug) return;
+    try {
+      const fresh = await this._ws("recipe", { slug });
+      const detail = this._detail;
+      if (detail?.slug !== slug || !fresh) return;
+      if (typeof fresh.imageUrl === "string") detail.imageUrl = fresh.imageUrl;
+      const steps = asArray(detail.recipeInstructions);
+      const freshSteps = asArray(fresh.recipeInstructions);
+      steps.forEach((step, i) => {
+        const match = freshSteps[i];
+        if (step && match && (step.id ?? i) === (match.id ?? i) && Array.isArray(match.imageUrls))
+          step.imageUrls = match.imageUrls;
+      });
+      this._render();
+    } catch {
+      // The old URLs stay; imageOk keeps an expired one out of the page.
+    }
   }
   disconnectedCallback() {
     this._hostSizeObserver?.disconnect();
@@ -16589,7 +16631,7 @@ class MealieAtelierCard extends HTMLElement {
         await this._refreshNative();
       } else {
         this._providerActive = "atelier";
-        this._fetchedAt = Date.now();
+        const fetchStarted = Date.now();
         const recipesPayload = this._recipesPayload();
         const calls = [
           this._ws("recipes", recipesPayload),
@@ -16620,6 +16662,11 @@ class MealieAtelierCard extends HTMLElement {
             );
           }
         });
+        if (result[0].status === "fulfilled" || result[1].status === "fulfilled") {
+          // Signed photo URLs are fresh only when data came back; a failed fetch is retried.
+          this._fetchedAt = fetchStarted;
+          if (this._detailPhotosEndSoon()) void this._refreshDetailImages();
+        }
         if (result[0].status === "fulfilled") {
           this._noteRecipes(result[0].value, recipesPayload);
           await this._clampRecipePage();
