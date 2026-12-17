@@ -4,6 +4,8 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-17
+
 ### Added
 
 - New option "Hide the menu bar" for small kitchen screens. Views stay one tap away in the search, settings in the top right corner.
@@ -11,12 +13,11 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 ### Changed
 
 - Cooking mode in landscape puts the tools and kitchen timers under the photo, so the step text on the right gets the full height.
-- Folding a recipe step moves the view to the next open step.
 
 ### Fixed
 
 - Read aloud uses the Home Assistant voice set in the card, on the media player if one is set, instead of always the device voice.
-- Folding a recipe step no longer jumps the page back to the top.
+- Folding a recipe step moves on to the next open step instead of jumping back to the top.
 - Photos stay visible on a dashboard left open for hours and no longer make Home Assistant report failed login attempts.
 
 ## [0.16.0] - 2026-12-16
@@ -452,7 +453,8 @@ First release prepared for the Home Assistant Marketplace (HA 2026.11), with HAC
 
 - Standalone app: behind a reverse proxy, one attacker no longer locks out every user; set `ATELIER_TRUSTED_PROXIES` to enable this.
 
-[Unreleased]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.14.0...v0.14.1
