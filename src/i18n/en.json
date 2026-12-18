@@ -595,7 +595,7 @@
   "editorPrintStoredNutritionValues": "Print stored nutrition values",
   "editorPrintHandwritingSpace": "Print handwriting space",
   "editorKitchenTablet": "Kitchen & tablet",
-  "editorOptionalHomeAssistantActionsNothingTriggersAutomatically": "Optional Home Assistant actions. Nothing triggers automatically.",
+  "editorOptionalHomeAssistantActionsNothingTriggersAutomatically": "Optional Home Assistant actions. None of them runs until you turn it on.",
   "editorOptionalKitchenSceneHA": "Optional kitchen scene (HA)",
   "editorOnlyTriggeredWhenYouTapTheCookingCockpitButton": "Only when you select “Cooking light” in cooking mode.",
   "editorOptionalMediaPlayerHA": "Optional media player (HA)",
