@@ -140,3 +140,27 @@ test("an empty category result names the category and is not the empty library",
   assert.match(card._recipes(), /no recipes in the category “Fisch”/);
   assert.doesNotMatch(card._recipes(), /Empty library|library is empty/i);
 });
+
+test("an empty result with a category plus favorites or a cookbook blames the combination, not the category", () => {
+  const card = newCard();
+  card._categoryFilter = "fish";
+  card._favoritesOnly = true;
+  card._data.recipes = { items: [], total: 0, page: 1, per_page: 24 };
+  assert.match(card._recipes(), /No recipe matches all the filters you chose/);
+  assert.doesNotMatch(card._recipes(), /no recipes in the category/);
+  const book = newCard();
+  book._studioCookbooks = [
+    {
+      id: "b",
+      slug: "b",
+      name: "B",
+      queryFilter: {
+        parts: [{ attributeName: "tags.id", relationalOperator: "IN", value: ["none"] }],
+      },
+    },
+  ];
+  book._fullCatalog = catalog;
+  book._cookbookFilter = "b";
+  book._categoryFilter = "fish";
+  assert.match(book._recipes(), /No recipe matches all the filters you chose/);
+});

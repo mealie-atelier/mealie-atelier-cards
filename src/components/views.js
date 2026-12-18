@@ -289,11 +289,16 @@ export const viewMethods = {
       .catch(() => {})
       .then(() => this._render());
   },
+  /** Cookbook and category fields in one group, so they wrap together and never split across rows. */
+  _recipeFilterGroup() {
+    const fields = this._bookFilterField() + this._bookFilterField("category");
+    return fields ? `<div class="recipe-filter-group">${fields}</div>` : "";
+  },
   _recipeTools() {
     const heart = this._canFilterFavorites()
       ? `<button class="icon-btn recipe-fav-filter" type="button" data-action="recipe-favorites" aria-pressed="${this._favoritesActive()}" aria-label="${esc(this.t("recipeFavoritesFilter"))}" title="${esc(this.t("recipeFavoritesFilter"))}">${icon("heart", 18)}</button>`
       : "";
-    return `<div class="recipe-tools"><div class="search-row"><label class="search">${icon("search", 17)}<input type="search" data-input="search" aria-label="${esc(this.t("search"))}" autocomplete="off" placeholder="${esc(this.t("search"))}" value="${esc(this._query)}"></label>${heart}</div>${this._bookFilterField()}${this._bookFilterField("category")}${this._permissions.can_manage && !this._loadFailed && !this._failedParts?.has("recipes") ? `<button class="btn tiny" data-action="create-form">${icon("plus", 14)} ${esc(this.t("create"))}</button>` : ""}</div>`;
+    return `<div class="recipe-tools"><div class="search-row"><label class="search">${icon("search", 17)}<input type="search" data-input="search" aria-label="${esc(this.t("search"))}" autocomplete="off" placeholder="${esc(this.t("search"))}" value="${esc(this._query)}"></label>${heart}</div>${this._recipeFilterGroup()}${this._permissions.can_manage && !this._loadFailed && !this._failedParts?.has("recipes") ? `<button class="btn tiny" data-action="create-form">${icon("plus", 14)} ${esc(this.t("create"))}</button>` : ""}</div>`;
   },
   /** Favorites filter is on and usable (needs the Bridge flag or the web app, never the native provider). */
   _favoritesActive() {
@@ -387,7 +392,7 @@ export const viewMethods = {
       })
       .join(
         "",
-      )}</div>${this._providerActive === "home_assistant" ? `<p class="provider-note" role="status">${this.t("uiUpTo500MatchesThroughHomeAssistantPhotosAndAtelierWriteFeaturesStayDisabledForSecurity")}</p>${this._providerTruncated ? `<p class="provider-note" role="status">${esc(this.t("uiProviderResultsTruncated", { limit: NATIVE_RESULT_LIMIT }))}</p>` : ""}` : ""}${!list.length && !this._loadErrorShown() && (this._loadFailed || this._failedParts?.has("recipes")) ? `<div class="notice load-failed" role="status">${icon("book")} ${esc(this.t("offline"))}</div>` : ""}${!list.length && !this._loadFailed ? `<div class="notice">${icon("book")} ${esc(this._libraryEmpty() ? this.t("uiEmptyLibrary") : this._categoryActive() ? (this._query ? this.t("uiNoSearchResults", { query: this._query }) : this.t("recipeCategoryEmpty", { category: this._categoryName() })) : this._favoritesActive() ? (this._query ? this.t("recipeFavoritesNoMatch", { query: this._query }) : this.t("recipeFavoritesEmpty", { journal: this.t("journal"), remember: this.t("uiRememberAsFavoriteRecipe") })) : this._query ? this.t("uiNoSearchResults", { query: this._query }) : this.t("noRecipes"))}</div>` : ""}`;
+      )}</div>${this._providerActive === "home_assistant" ? `<p class="provider-note" role="status">${this.t("uiUpTo500MatchesThroughHomeAssistantPhotosAndAtelierWriteFeaturesStayDisabledForSecurity")}</p>${this._providerTruncated ? `<p class="provider-note" role="status">${esc(this.t("uiProviderResultsTruncated", { limit: NATIVE_RESULT_LIMIT }))}</p>` : ""}` : ""}${!list.length && !this._loadErrorShown() && (this._loadFailed || this._failedParts?.has("recipes")) ? `<div class="notice load-failed" role="status">${icon("book")} ${esc(this.t("offline"))}</div>` : ""}${!list.length && !this._loadFailed ? `<div class="notice">${icon("book")} ${esc(this._libraryEmpty() ? this.t("uiEmptyLibrary") : this._categoryActive() ? (this._query ? this.t("uiNoSearchResults", { query: this._query }) : this._favoritesActive() || this._bookFilterList() ? this.t("recipeFiltersEmpty") : this.t("recipeCategoryEmpty", { category: this._categoryName() })) : this._favoritesActive() ? (this._query ? this.t("recipeFavoritesNoMatch", { query: this._query }) : this.t("recipeFavoritesEmpty", { journal: this.t("journal"), remember: this.t("uiRememberAsFavoriteRecipe") })) : this._query ? this.t("uiNoSearchResults", { query: this._query }) : this.t("noRecipes"))}</div>` : ""}`;
   },
   _pagination() {
     const bookList = this._bookFilterList();

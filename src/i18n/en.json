@@ -382,6 +382,7 @@
   "recipeCategoryFilterSearch": "Search categories",
   "recipeCategoryFilterNone": "No category matches",
   "recipeCategoryEmpty": "There are no recipes in the category “{category}”.",
+  "recipeFiltersEmpty": "No recipe matches all the filters you chose.",
   "cookbookLoadHint": "Load recipe details to build your own cookbook.",
   "cookbookBookKicker": "YOUR BOOK",
   "cookbookSelected.one": "1 recipe selected",

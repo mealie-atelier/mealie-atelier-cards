@@ -378,6 +378,7 @@
   "recipeCategoryFilterSearch": "Kategorien suchen",
   "recipeCategoryFilterNone": "Keine Kategorie gefunden",
   "recipeCategoryEmpty": "In der Kategorie „{category}“ gibt es keine Rezepte.",
+  "recipeFiltersEmpty": "Kein Rezept passt zu allen gewählten Filtern.",
   "cookbookLoadHint": "Lade die Rezeptdetails, um dein eigenes Kochbuch zusammenzustellen.",
   "cookbookBookKicker": "DEIN BUCH",
   "cookbookSelected.one": "1 Rezept ausgewählt",

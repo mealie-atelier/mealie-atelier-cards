@@ -58,3 +58,42 @@
     margin-top: env(safe-area-inset-top, 0px);
   }
 }
+/* Cookbook and category wrap as one group; each field keeps a readable width. */
+.atelier .recipe-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.atelier .recipe-filter-group .recipe-book-filter {
+  flex: 1 1 10rem;
+}
+/* Where the toolbar is a wrapping row, the search takes the first row when the filters do not fit
+   beside it, and New recipe closes the filter row. */
+@container atelier-card (min-width: 641px) {
+  .atelier .recipe-tools {
+    justify-content: flex-start;
+  }
+  .atelier .recipe-tools .search-row {
+    flex: 1 1 26rem;
+  }
+  .atelier .recipe-filter-group {
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+  }
+  .atelier .recipe-filter-group .recipe-book-filter {
+    flex: 0 0 auto;
+  }
+  .atelier .recipe-tools > .btn {
+    margin-inline-start: auto;
+  }
+}
+@container atelier-card (max-width: 640px) {
+  .atelier .recipe-filter-group {
+    grid-column: 1 / -1;
+  }
+  .atelier .recipe-filter-group ~ .btn {
+    justify-self: start;
+  }
+}
