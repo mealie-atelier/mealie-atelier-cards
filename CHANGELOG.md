@@ -4,6 +4,8 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-18
+
 ### Added
 
 - Menu bar: choose Full, Icons only or Hidden, in the card editor or per device in the Design Studio ([#13](https://github.com/mealie-atelier/mealie-atelier-cards/issues/13)).
@@ -475,7 +477,8 @@ First release prepared for the Home Assistant Marketplace (HA 2026.11), with HAC
 
 - Standalone app: behind a reverse proxy, one attacker no longer locks out every user; set `ATELIER_TRUSTED_PROXIES` to enable this.
 
-[Unreleased]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.15.0...v0.16.0
