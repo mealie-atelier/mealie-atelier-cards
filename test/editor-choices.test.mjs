@@ -252,3 +252,14 @@ test("un-ticking the tablet layout keeps the Large size shown while display_size
   });
   assert.equal(explicit.emitted.at(-1).display_size, "xlarge");
 });
+
+test("editor stores keep volume as text and the speaker options as booleans", () => {
+  const { editor, emitted } = makeEditor({ type: "custom:mealie-atelier-card" });
+  editor._handleChange({ target: { dataset: { key: "cooking_volume" }, value: "keep" } });
+  editor._handleChange({
+    target: { dataset: { key: "cooking_auto_read" }, type: "checkbox", checked: true },
+  });
+  const out = emitted.at(-1);
+  assert.equal(out.cooking_volume, "keep");
+  assert.equal(out.cooking_auto_read, true);
+});

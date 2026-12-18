@@ -1204,7 +1204,7 @@ MealieAtelierCard.prototype._modalHtml = function () {
   if (this._modal === "cook" && this._detail) {
     const session = this._studio?.family?.session;
     const connected = session?.slug === this._detail.slug;
-    const voice = `<div class="studio-cook-tools"><button class="btn${this._readSpeaking ? " is-active" : ""}" data-action="studio-read-step" aria-pressed="${this._readSpeaking ? "true" : "false"}">${icon("book", 14)} ${toolLabel(this._readSpeaking, this.t("studioReadStepLabel"), this.t("studioReadSpeaking"))}</button><button class="btn${this._voiceListening ? " is-active" : ""}" data-action="studio-voice-command" aria-pressed="${this._voiceListening ? "true" : "false"}">${icon("spark", 14)} ${toolLabel(this._voiceListening, this.t("studioVoiceCommandLabel"), this.t("studioVoiceListening"))}</button><button class="btn" data-action="studio-replacement">${icon("refresh", 14)} ${this.t("studioReplacementLabel")}</button>${this._hass?.callService && /^scene\.[a-z0-9_]+$/i.test(this._config.cooking_scene || "") ? `<button class="btn" data-action="studio-ha-scene">${icon("sun", 14)} ${this.t("studioCookingLight")}</button>` : ""}${this._hass?.callService && /^media_player\.[a-z0-9_]+$/i.test(this._config.cooking_media_player || "") ? `<button class="btn" data-action="studio-ha-quiet">${icon("volume", 14)} ${this.t("studioLowerMusic")}</button>` : ""}${connected ? `<span class="studio-shared-note">● ${this.t("studioSharedFamily")}</span>` : ""}</div>${this._aiSwap ? `<div class="studio-swap">${esc(this._aiSwap)}</div>` : ""}`;
+    const voice = `<div class="studio-cook-tools"><button class="btn${this._readSpeaking ? " is-active" : ""}" data-action="studio-read-step" aria-pressed="${this._readSpeaking ? "true" : "false"}">${icon("book", 14)} ${toolLabel(this._readSpeaking, this.t("studioReadStepLabel"), this.t("studioReadSpeaking"))}</button><button class="btn${this._voiceListening ? " is-active" : ""}" data-action="studio-voice-command" aria-pressed="${this._voiceListening ? "true" : "false"}">${icon("spark", 14)} ${toolLabel(this._voiceListening, this.t("studioVoiceCommandLabel"), this.t("studioVoiceListening"))}</button><button class="btn" data-action="studio-replacement">${icon("refresh", 14)} ${this.t("studioReplacementLabel")}</button>${this._hass?.callService && /^scene\.[a-z0-9_]+$/i.test(this._config.cooking_scene || "") ? `<button class="btn" data-action="studio-ha-scene">${icon("sun", 14)} ${this.t("studioCookingLight")}</button>` : ""}${this._hass?.callService && this._config.cooking_volume !== "keep" && /^media_player\.[a-z0-9_]+$/i.test(this._config.cooking_media_player || "") ? `<button class="btn" data-action="studio-ha-quiet">${icon("volume", 14)} ${this.t("studioLowerMusic")}</button>` : ""}${connected ? `<span class="studio-shared-note">● ${this.t("studioSharedFamily")}</span>` : ""}</div>${this._aiSwap ? `<div class="studio-swap">${esc(this._aiSwap)}</div>` : ""}`;
     html = html.replace(/<section class="cook-utility"[^>]*>/, (open) => open + voice);
     if (connected && session.timers.length) {
       html = html.replace(/<div class="cook-timers-empty">.*?<\/div>/s, "");
@@ -1247,6 +1247,10 @@ function activeTimerCount(timers, session, now = Date.now()) {
 }
 MealieAtelierCard.prototype._tickTimers = function () {
   _atOriginalTick.call(this);
+  // Shared timers started elsewhere never reach the local alert, so they are announced here once.
+  for (const timer of this._studio?.family?.session?.timers || [])
+    if (timer.deadline <= Date.now() && timer.deadline >= (this._timerWatchSince ?? 0))
+      this._announceTimerOnSpeaker(timer.id, timer.name);
   const badge = this.shadowRoot.querySelector(".cook-timer-count");
   if (badge && this._modal === "cook") {
     const session = this._studio?.family?.session;
@@ -1375,18 +1379,9 @@ MealieAtelierCard.prototype._speak = function (text, track = false) {
   const language = isDe ? "de" : "en";
   // The speaker reports no end of speech, so it is sent and forgotten: the button does not stay
   // pressed, and stopping never touches the player (it may play music again afterwards).
-  if (/^media_player\.[a-z0-9_]+$/i.test(player) && this._hass.callService) {
-    Promise.resolve()
-      .then(() =>
-        this._hass.callService("tts", "speak", {
-          entity_id: engine,
-          media_player_entity_id: player,
-          message,
-          language,
-          cache: false,
-        }),
-      )
-      .catch(fallback);
+  const sent = this._speakOnPlayer(message);
+  if (sent) {
+    sent.catch(fallback);
     return;
   }
   if (track) {
@@ -1414,6 +1409,66 @@ MealieAtelierCard.prototype._speak = function (text, track = false) {
       await audio.play();
     })
     .catch(fallback);
+};
+/**
+ * Send text to the configured media player through the configured TTS engine. Returns the pending
+ * call, or null when engine, player or service are not set up. It never touches the volume: the
+ * volume is only changed by the quiet-kitchen action, and not at all for cooking_volume "keep".
+ */
+MealieAtelierCard.prototype._speakOnPlayer = function (message) {
+  const config = this._config || {};
+  const engine = String(config.cooking_tts_engine || "");
+  const player = String(config.cooking_media_player || "");
+  if (
+    !this._hass?.callService ||
+    !/^tts\.[a-z0-9_]+$/i.test(engine) ||
+    !/^media_player\.[a-z0-9_]+$/i.test(player)
+  )
+    return null;
+  return Promise.resolve().then(() =>
+    this._hass.callService("tts", "speak", {
+      entity_id: engine,
+      media_player_entity_id: player,
+      message: String(message || "").slice(0, 1200),
+      language: this._language === "de" ? "de" : "en",
+      cache: false,
+    }),
+  );
+};
+// Timer ids already announced on a speaker in this page, so a timer is never spoken twice
+// (a shared timer is seen by the local list and the session list, and by every card on the page).
+const spokenTimers = new Set();
+/** Announce a finished timer once, when the opt-in cooking_timer_speaker is on. */
+MealieAtelierCard.prototype._announceTimerOnSpeaker = function (id, label) {
+  if (!this._config?.cooking_timer_speaker || spokenTimers.has(String(id))) return;
+  const sent = this._speakOnPlayer(this.t("studioTimerSpoken", { label }));
+  if (!sent) return;
+  spokenTimers.add(String(id));
+  sent.catch(() => {}); // Best effort: the browser chime and toast already told the cook.
+};
+const _atOriginalAlert = MealieAtelierCard.prototype._alertTimerDone;
+MealieAtelierCard.prototype._alertTimerDone = function (timer) {
+  _atOriginalAlert.call(this, timer);
+  this._announceTimerOnSpeaker(timer.id, timer.label);
+};
+const _atOriginalRender = MealieAtelierCard.prototype._render;
+MealieAtelierCard.prototype._render = function () {
+  _atOriginalRender.call(this);
+  this._autoReadStep();
+};
+/** Read the current cooking step when it is a new one (opt-in cooking_auto_read). */
+MealieAtelierCard.prototype._autoReadStep = function () {
+  if (this._modal !== "cook" || !this._detail) {
+    this._autoReadKey = null;
+    return;
+  }
+  const key = `${this._detail.slug}#${this._cookIndex}`;
+  if (key === this._autoReadKey) return;
+  this._autoReadKey = key;
+  if (!this._config?.cooking_auto_read) return;
+  const step = instructionText(asArray(this._detail.recipeInstructions)[this._cookIndex]);
+  // _speak cancels a reading that is still running, so a quick next never overlaps.
+  if (step) this._speak(step, true);
 };
 MealieAtelierCard.prototype._handleClick = async function (event) {
   const el = event.target?.closest?.("[data-action]");
@@ -1762,12 +1817,15 @@ MealieAtelierCard.prototype._handleClick = async function (event) {
       try {
         if (action === "studio-ha-scene" && valid(scene, "scene"))
           await this._hass.callService("scene", "turn_on", { entity_id: scene });
-        else if (action === "studio-ha-quiet" && valid(player, "media_player"))
+        else if (action === "studio-ha-quiet" && valid(player, "media_player")) {
+          // "keep" means the volume is never touched, so there is nothing to set.
+          if (config.cooking_volume === "keep") return;
+
           await this._hass.callService("media_player", "volume_set", {
             entity_id: player,
             volume_level: Math.max(0, Math.min(1, Number(config.cooking_volume) || 0.18)),
           });
-        else throw Error(this.t("studioDeviceInvalid"));
+        } else throw Error(this.t("studioDeviceInvalid"));
         this._flash(this.t("studioConfirmAvailable"));
       } catch (error) {
         this._flash(

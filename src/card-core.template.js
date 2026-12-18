@@ -80,6 +80,8 @@ const DEFAULTS = {
   cooking_media_player: "",
   cooking_volume: 0.18,
   cooking_tts_engine: "",
+  cooking_timer_speaker: false,
+  cooking_auto_read: false,
   mealie_url: "",
   mealie_group: "home",
 };
@@ -611,6 +613,9 @@ class MealieAtelierCard extends HTMLElement {
       throw Error(`Invalid option hide_menu: '${config.hide_menu}'. Allowed: true, false`);
     if (config.menu !== undefined && !["full", "icons", "hidden"].includes(config.menu))
       throw Error(`Invalid option menu: '${config.menu}'. Allowed: full, icons, hidden`);
+    for (const key of ["cooking_timer_speaker", "cooking_auto_read"])
+      if (config[key] !== undefined && typeof config[key] !== "boolean")
+        throw Error(`Invalid option ${key}: '${config[key]}'. Allowed: true, false`);
     const previous = this._config;
     this._config = { ...DEFAULTS, mode, ...config };
     this._config.week_start = AtelierWeek.normalizeStart(this._config.week_start);
