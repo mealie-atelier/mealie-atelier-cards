@@ -99,7 +99,7 @@
         ],
         imageUrl: photoPath(item.image.file, catalogResponse.url),
         totalTime: item.prepMinutes + item.cookMinutes + (item.restMinutes ?? 0),
-        recipeCategory: [{ name: localize(item.category) }],
+        recipeCategory: [{ name: localize(item.category), slug: item.categorySlug }],
         recipeCuisine: [{ name: localize(item.cuisine) }],
         tags: item.tags.map((tag) => ({ name: catalog.tagLabels?.[tag]?.[demoLanguage] ?? tag })),
       }));
@@ -523,6 +523,10 @@
             let filtered = searchDemoRecipes(recipes, details, req.search || "");
             if (req.favorites_only)
               filtered = filtered.filter((r) => demoStudio.journal[r.slug]?.favorite);
+            if (req.categories?.length)
+              filtered = filtered.filter((r) =>
+                r.recipeCategory.some((c) => req.categories.includes(c.slug)),
+              );
             const perPage = Math.min(60, Math.max(1, Number(req.per_page) || 24));
             const page = Math.max(1, Number(req.page) || 1);
             return {
@@ -533,6 +537,16 @@
               total_pages: Math.max(1, Math.ceil(filtered.length / perPage)),
             };
           }
+          if (type === "mealie_atelier/metadata")
+            return {
+              categories: [
+                ...new Map(
+                  recipes.flatMap((r) => r.recipeCategory).map((c) => [c.slug, c]),
+                ).values(),
+              ],
+              tags: [],
+              cookbooks: [],
+            };
           if (type === "mealie_atelier/recipe")
             return details.find((r) => r.slug === req.slug) || details[0];
           if (type === "mealie_atelier/mealplan")

@@ -34,6 +34,7 @@ export const viewMethods = {
         !this._loadFailed &&
         !this._query &&
         !this._favoritesActive() &&
+        !this._categoryActive() &&
         (recipes.total ?? asArray(recipes.items).length) === 0 &&
         !asArray(recipes.items).length,
     );
@@ -59,10 +60,12 @@ export const viewMethods = {
       .trim()
       .toLowerCase();
     const favorites = this._favoritesActive();
+    const category = this._categoryActive();
     // Until the favorite slugs are loaded the list is not narrowed, the heart handler loads them first.
     return this._fullCatalog.filter(
       (r) =>
         AtelierStudio.matchesCookbook(r, book) &&
+        (!category || this._inCategory(r, category)) &&
         (!favorites || !this._favoriteSlugs || this._favoriteSlugs.has(r.slug)) &&
         (!query ||
           String(r.name || "")
@@ -70,65 +73,131 @@ export const viewMethods = {
             .includes(query)),
     );
   },
-  /** "All" plus the cookbooks, narrowed by the panel search when it has a query. */
-  _bookItems() {
+  /** The Mealie categories that can narrow the list, by name in the card language; none where the filter is unusable. */
+  _categoryEntries() {
+    if (!this._canFilterFavorites()) return [];
+    return asArray(this._recipeCategories)
+      .filter((c) => c?.slug)
+      .sort((a, b) =>
+        String(a.name || a.slug).localeCompare(String(b.name || b.slug), this._language),
+      );
+  },
+  /** The slug of the active category filter, or "" (the filter is ignored where it is unusable). */
+  _categoryActive() {
+    return this._canFilterFavorites() ? String(this._categoryFilter || "") : "";
+  },
+  _categoryName() {
+    const slug = this._categoryActive();
+    return asArray(this._recipeCategories).find((c) => c.slug === slug)?.name || slug;
+  },
+  /** Whether a recipe from the list belongs to the category (the list answers carry slug and name). */
+  _inCategory(recipe, slug) {
+    const name = asArray(this._recipeCategories).find((c) => c.slug === slug)?.name;
+    return asArray(recipe.recipeCategory).some((c) =>
+      typeof c === "string"
+        ? c === slug || c === name
+        : c?.slug === slug || (name && c?.name === name),
+    );
+  },
+  /** What one filter field of the recipe tools shows: its entries, the chosen slug and its copy keys. */
+  _filterSpec(kind = this._bookKind) {
+    if (kind === "category")
+      return {
+        kind,
+        entries: this._categoryEntries(),
+        current: this._categoryFilter || "",
+        copy: "recipeCategoryFilter",
+      };
+    return {
+      kind: "book",
+      entries: this._studioCookbooks || [],
+      current: this._cookbookFilter || "",
+      copy: "recipeBookFilter",
+    };
+  },
+  /** "All" plus the entries of the open field, narrowed by the panel search when it has a query. */
+  _bookItems(kind) {
+    const spec = this._filterSpec(kind);
     const query = String(this._bookQuery || "")
       .trim()
       .toLowerCase();
-    const books = (this._studioCookbooks || []).filter(
+    const books = spec.entries.filter(
       (b) =>
         !query ||
         String(b.name || "")
           .toLowerCase()
           .includes(query),
     );
-    return query ? books : [{ slug: "", name: this.t("recipeBookFilterAll") }, ...books];
+    return query ? books : [{ slug: "", name: this.t(`${spec.copy}All`) }, ...books];
   },
   _bookOptionsMarkup() {
+    const current = this._filterSpec().current;
     return this._bookItems()
       .map((b, i) => {
-        const chosen = b.slug === (this._cookbookFilter || "");
+        const chosen = b.slug === current;
         return `<li role="option" class="book-option" id="book-opt-${i}" aria-selected="${chosen}" data-action="book-pick" data-value="${esc(b.slug)}" ${i === this._bookActive ? "data-active" : ""}><span class="book-name">${esc(b.name)}</span>${chosen ? icon("check", 16) : ""}</li>`;
       })
       .join("");
   },
-  _bookFilterField() {
-    if (!this._studioCookbooks) this._studioLoadCookbooks();
-    const books = this._studioCookbooks || [];
+  /** One labelled listbox field of the recipe tools: the cookbook ("book") or the category filter. */
+  _bookFilterField(kind = "book") {
+    if (
+      kind === "book"
+        ? !this._studioCookbooks
+        : this._canFilterFavorites() && !this._recipeCategories
+    )
+      this._studioLoadCookbooks();
+    const spec = this._filterSpec(kind);
+    const books = spec.entries;
     if (!books.length) return "";
-    const current = books.find((b) => b.slug === this._cookbookFilter);
-    const value = current ? current.name : this.t("recipeBookFilterAll");
-    const open = Boolean(this._bookOpen);
+    const current = books.find((b) => b.slug === spec.current);
+    const value = current ? current.name : this.t(`${spec.copy}All`);
+    const open = Boolean(this._bookOpen) && this._filterSpec().kind === kind;
     const searchable = books.length >= BOOK_SEARCH_MIN;
-    const items = this._bookItems();
+    const items = open ? this._bookItems() : [];
     const active = items[this._bookActive]
       ? `aria-activedescendant="book-opt-${this._bookActive}"`
       : "";
     const panel = open
       ? `<div class="book-sheet"><div class="book-panel">${
           searchable
-            ? `<input type="search" class="book-search" role="combobox" aria-expanded="true" aria-controls="book-list" aria-autocomplete="list" ${active} data-input="book-search" aria-label="${esc(this.t("recipeBookFilterSearch"))}" placeholder="${esc(this.t("recipeBookFilterSearch"))}" autocomplete="off" spellcheck="false" value="${esc(this._bookQuery)}">`
+            ? `<input type="search" class="book-search" role="combobox" aria-expanded="true" aria-controls="book-list" aria-autocomplete="list" ${active} data-input="book-search" aria-label="${esc(this.t(`${spec.copy}Search`))}" placeholder="${esc(this.t(`${spec.copy}Search`))}" autocomplete="off" spellcheck="false" value="${esc(this._bookQuery)}">`
             : ""
-        }<ul class="book-list" id="book-list" role="listbox" aria-labelledby="book-label" ${searchable ? "" : `tabindex="-1" data-input="book-list" ${active}`}>${this._bookOptionsMarkup()}</ul><p class="book-empty" ${items.length ? "hidden" : ""}>${esc(this.t("recipeBookFilterNone"))}</p></div></div>`
+        }<ul class="book-list" id="book-list" role="listbox" aria-labelledby="${kind}-label" ${searchable ? "" : `tabindex="-1" data-input="book-list" ${active}`}>${this._bookOptionsMarkup()}</ul><p class="book-empty" ${items.length ? "hidden" : ""}>${esc(this.t(`${spec.copy}None`))}</p></div></div>`
       : "";
-    return `<div class="field recipe-book-filter"><span id="book-label">${esc(this.t("recipeBookFilter"))}</span><button type="button" class="book-trigger" data-action="book-toggle" aria-haspopup="listbox" aria-expanded="${open}" aria-controls="book-list" aria-labelledby="book-label book-value"><span class="book-value" id="book-value">${esc(value)}</span>${icon("chevron", 16)}</button>${panel}</div>`;
+    return `<div class="field recipe-book-filter" data-kind="${kind}"><span id="${kind}-label">${esc(this.t(spec.copy))}</span><button type="button" class="book-trigger" data-action="book-toggle" data-value="${kind}" aria-haspopup="listbox" aria-expanded="${open}" aria-controls="book-list" aria-labelledby="${kind}-label ${kind}-value"><span class="book-value" id="${kind}-value">${esc(value)}</span>${icon("chevron", 16)}</button>${panel}</div>`;
   },
-  _bookSetOpen(open, focus = open ? "panel" : "trigger") {
+  _bookSetOpen(open, focus = open ? "panel" : "trigger", kind = this._bookKind) {
+    this._bookKind = this._filterSpec(kind).kind;
     this._bookOpen = open;
     this._bookQuery = "";
     this._bookActive = open
       ? Math.max(
-          this._bookItems().findIndex((b) => b.slug === this._cookbookFilter),
+          this._bookItems().findIndex((b) => b.slug === this._filterSpec().current),
           0,
         )
       : 0;
     this._bookFocus = focus;
     this._render();
   },
+  /** The trigger of one field: opens its panel, or closes it when that panel is already open. */
+  _bookToggle(kind) {
+    const same = this._filterSpec(kind).kind === this._filterSpec().kind;
+    const open = !(this._bookOpen && same);
+    this._bookSetOpen(open, open ? "panel" : "trigger", kind);
+  },
   _bookPick(slug) {
     this._bookOpen = false;
     this._bookFocus = "trigger";
-    this._setCookbookFilter(slug);
+    if (this._filterSpec().kind === "category") this._setCategoryFilter(slug);
+    else this._setCookbookFilter(slug);
+  },
+  _setCategoryFilter(slug) {
+    this._categoryFilter = slug;
+    this._page = 1;
+    // With a cookbook chosen the list is the full catalog, filtered here; otherwise the server narrows it.
+    if (this._bookFilterList()) this._render();
+    else this._searchRecipes();
   },
   /** Repaint the rows and the active descendant in place, so typing never rebuilds the card. */
   _bookPaint() {
@@ -203,7 +272,7 @@ export const viewMethods = {
         root.querySelector(
           want === "panel"
             ? '[data-input="book-search"], [data-input="book-list"]'
-            : '[data-action="book-toggle"]',
+            : `[data-action="book-toggle"][data-value="${this._filterSpec().kind}"]`,
         ),
       );
   },
@@ -224,7 +293,7 @@ export const viewMethods = {
     const heart = this._canFilterFavorites()
       ? `<button class="icon-btn recipe-fav-filter" type="button" data-action="recipe-favorites" aria-pressed="${this._favoritesActive()}" aria-label="${esc(this.t("recipeFavoritesFilter"))}" title="${esc(this.t("recipeFavoritesFilter"))}">${icon("heart", 18)}</button>`
       : "";
-    return `<div class="recipe-tools"><div class="search-row"><label class="search">${icon("search", 17)}<input type="search" data-input="search" aria-label="${esc(this.t("search"))}" autocomplete="off" placeholder="${esc(this.t("search"))}" value="${esc(this._query)}"></label>${heart}</div>${this._bookFilterField()}${this._permissions.can_manage && !this._loadFailed && !this._failedParts?.has("recipes") ? `<button class="btn tiny" data-action="create-form">${icon("plus", 14)} ${esc(this.t("create"))}</button>` : ""}</div>`;
+    return `<div class="recipe-tools"><div class="search-row"><label class="search">${icon("search", 17)}<input type="search" data-input="search" aria-label="${esc(this.t("search"))}" autocomplete="off" placeholder="${esc(this.t("search"))}" value="${esc(this._query)}"></label>${heart}</div>${this._bookFilterField()}${this._bookFilterField("category")}${this._permissions.can_manage && !this._loadFailed && !this._failedParts?.has("recipes") ? `<button class="btn tiny" data-action="create-form">${icon("plus", 14)} ${esc(this.t("create"))}</button>` : ""}</div>`;
   },
   /** Favorites filter is on and usable (needs the Bridge flag or the web app, never the native provider). */
   _favoritesActive() {
@@ -268,7 +337,8 @@ export const viewMethods = {
     const total = this._recipeResult().total;
     if (!Number.isFinite(total)) return "";
     const fmt = (n) => new Intl.NumberFormat(this._language).format(n);
-    const filtered = this._query || this._favoritesActive() || this._bookFilterList();
+    const filtered =
+      this._query || this._favoritesActive() || this._categoryActive() || this._bookFilterList();
     if (!filtered) return this.tp("recipeCount", total, { count: fmt(total) });
     if (Number.isFinite(this._recipesTotal))
       return this.tp("recipeCountOf", this._recipesTotal, {
@@ -292,6 +362,7 @@ export const viewMethods = {
       result.total =
         this._query ||
         this._favoritesActive() ||
+        this._categoryActive() ||
         this._bookFilterList() ||
         Number(this._data.recipes?.page || this._page) !== 1
           ? null
@@ -316,7 +387,7 @@ export const viewMethods = {
       })
       .join(
         "",
-      )}</div>${this._providerActive === "home_assistant" ? `<p class="provider-note" role="status">${this.t("uiUpTo500MatchesThroughHomeAssistantPhotosAndAtelierWriteFeaturesStayDisabledForSecurity")}</p>${this._providerTruncated ? `<p class="provider-note" role="status">${esc(this.t("uiProviderResultsTruncated", { limit: NATIVE_RESULT_LIMIT }))}</p>` : ""}` : ""}${!list.length && !this._loadErrorShown() && (this._loadFailed || this._failedParts?.has("recipes")) ? `<div class="notice load-failed" role="status">${icon("book")} ${esc(this.t("offline"))}</div>` : ""}${!list.length && !this._loadFailed ? `<div class="notice">${icon("book")} ${esc(this._libraryEmpty() ? this.t("uiEmptyLibrary") : this._favoritesActive() ? (this._query ? this.t("recipeFavoritesNoMatch", { query: this._query }) : this.t("recipeFavoritesEmpty", { journal: this.t("journal"), remember: this.t("uiRememberAsFavoriteRecipe") })) : this._query ? this.t("uiNoSearchResults", { query: this._query }) : this.t("noRecipes"))}</div>` : ""}`;
+      )}</div>${this._providerActive === "home_assistant" ? `<p class="provider-note" role="status">${this.t("uiUpTo500MatchesThroughHomeAssistantPhotosAndAtelierWriteFeaturesStayDisabledForSecurity")}</p>${this._providerTruncated ? `<p class="provider-note" role="status">${esc(this.t("uiProviderResultsTruncated", { limit: NATIVE_RESULT_LIMIT }))}</p>` : ""}` : ""}${!list.length && !this._loadErrorShown() && (this._loadFailed || this._failedParts?.has("recipes")) ? `<div class="notice load-failed" role="status">${icon("book")} ${esc(this.t("offline"))}</div>` : ""}${!list.length && !this._loadFailed ? `<div class="notice">${icon("book")} ${esc(this._libraryEmpty() ? this.t("uiEmptyLibrary") : this._categoryActive() ? (this._query ? this.t("uiNoSearchResults", { query: this._query }) : this.t("recipeCategoryEmpty", { category: this._categoryName() })) : this._favoritesActive() ? (this._query ? this.t("recipeFavoritesNoMatch", { query: this._query }) : this.t("recipeFavoritesEmpty", { journal: this.t("journal"), remember: this.t("uiRememberAsFavoriteRecipe") })) : this._query ? this.t("uiNoSearchResults", { query: this._query }) : this.t("noRecipes"))}</div>` : ""}`;
   },
   _pagination() {
     const bookList = this._bookFilterList();

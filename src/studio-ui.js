@@ -284,6 +284,7 @@ Object.assign(MealieAtelierCard.prototype, {
     try {
       const metadata = await this._ws("metadata");
       this._studioCookbooks = AtelierStudio.supportedCookbooks(asArray(metadata?.cookbooks));
+      this._recipeCategories = asArray(metadata?.categories);
       this._render();
     } catch {
       this._cookbooksRequested = false;
@@ -323,6 +324,7 @@ Object.assign(MealieAtelierCard.prototype, {
       }
       const metadata = await metadataRequest;
       this._studioCookbooks = AtelierStudio.supportedCookbooks(asArray(metadata?.cookbooks));
+      this._recipeCategories = asArray(metadata?.categories);
       const next = Array.from(new Map(all.map((x) => [x.slug, x])).values()).filter((x) => x.slug);
       const full = [];
       const batchSize = 8;

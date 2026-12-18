@@ -338,6 +338,7 @@ function localizedData(locale) {
         ...recipe.steps[secondaryLocale].flatMap((step) => [step.title, step.summary, step.text]),
       ],
       category: recipe.category[locale],
+      categorySlug: recipe.categorySlug,
       cuisine: recipe.cuisine[locale],
       tags: recipe.tags.map((tag) => tagLabel(tag, locale)),
       servings: recipe.servings,

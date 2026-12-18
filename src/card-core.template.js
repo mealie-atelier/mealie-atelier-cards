@@ -498,10 +498,13 @@ class MealieAtelierCard extends HTMLElement {
     this._boundBookOutside = (event) => {
       if (!this._bookOpen) return;
       const path = event.composedPath?.() || [];
-      const inside = [".book-panel", ".book-trigger"].some((sel) => {
-        const node = this.shadowRoot.querySelector(sel);
-        return node && path.includes(node);
-      });
+      const kind = this._filterSpec().kind;
+      const inside = [".book-panel", `.recipe-book-filter[data-kind="${kind}"] .book-trigger`].some(
+        (sel) => {
+          const node = this.shadowRoot.querySelector(sel);
+          return node && path.includes(node);
+        },
+      );
       if (!inside) this._bookSetOpen(false, "");
     };
     // Make the shortcuts work before anything in the card has focus. In Home Assistant this only
@@ -1370,11 +1373,12 @@ class MealieAtelierCard extends HTMLElement {
   _recipesPayload() {
     const payload = { page: this._page, per_page: this._pageSize(), search: this._query };
     if (this._favoritesActive()) payload.favorites_only = true;
+    if (this._categoryActive()) payload.categories = [this._categoryActive()];
     return payload;
   }
   /** Remembers the collection total from an answer that no search or favorites filter narrowed. */
   _noteRecipes(answer, payload) {
-    if (payload.search || payload.favorites_only) return;
+    if (payload.search || payload.favorites_only || payload.categories) return;
     const total = answer?.total == null ? NaN : Number(answer.total);
     this._recipesTotal = Number.isFinite(total) ? total : null;
   }
@@ -3197,7 +3201,7 @@ class MealieAtelierCard extends HTMLElement {
     // BEGIN feature H: offline queue actions
     if (action.startsWith("offline-")) return this._offlineClick(action, v);
     // END feature H
-    if (action === "book-toggle") return this._bookSetOpen(!this._bookOpen);
+    if (action === "book-toggle") return this._bookToggle(v);
     if (action === "book-pick") return this._bookPick(v);
     if (action === "nav" && MODES.includes(v)) {
       if (this._modal === "command") {

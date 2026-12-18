@@ -87,6 +87,7 @@
         "de": "Frühstück",
         "en": "Breakfast"
       },
+      "categorySlug": "breakfast",
       "cuisine": {
         "de": "Hausmannskost",
         "en": "Home cooking"
@@ -199,6 +200,7 @@
         "de": "Hauptgericht",
         "en": "Main course"
       },
+      "categorySlug": "main-course",
       "cuisine": {
         "de": "Italienisch",
         "en": "Italian"
@@ -319,6 +321,7 @@
         "de": "Salat",
         "en": "Salad"
       },
+      "categorySlug": "salad",
       "cuisine": {
         "de": "Mediterran inspiriert",
         "en": "Mediterranean inspired"
@@ -459,6 +462,7 @@
         "de": "Suppe",
         "en": "Soup"
       },
+      "categorySlug": "soup",
       "cuisine": {
         "de": "Europäisch",
         "en": "European"
@@ -583,6 +587,7 @@
         "de": "Pizza",
         "en": "Pizza"
       },
+      "categorySlug": "pizza",
       "cuisine": {
         "de": "Italienisch",
         "en": "Italian"
@@ -708,6 +713,7 @@
         "de": "Pasta",
         "en": "Pasta"
       },
+      "categorySlug": "pasta",
       "cuisine": {
         "de": "Mediterran inspiriert",
         "en": "Mediterranean inspired"
@@ -843,6 +849,7 @@
         "de": "Frühstück",
         "en": "Breakfast"
       },
+      "categorySlug": "breakfast",
       "cuisine": {
         "de": "Amerikanisch inspiriert",
         "en": "American inspired"
@@ -971,6 +978,7 @@
         "de": "Curry",
         "en": "Curry"
       },
+      "categorySlug": "curry",
       "cuisine": {
         "de": "Thailändisch inspiriert",
         "en": "Thai inspired"
@@ -1112,6 +1120,7 @@
         "de": "Suppe",
         "en": "Soup"
       },
+      "categorySlug": "soup",
       "cuisine": {
         "de": "Chinesisch inspiriert",
         "en": "Chinese inspired"
@@ -1245,6 +1254,7 @@
         "de": "Backen",
         "en": "Baking"
       },
+      "categorySlug": "baking",
       "cuisine": {
         "de": "Italienisch",
         "en": "Italian"
