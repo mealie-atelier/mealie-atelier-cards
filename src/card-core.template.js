@@ -45,6 +45,7 @@ const TILE_HOLD_SLOP_PX = 10;
 const DISPLAY_SCALES = Object.freeze({ normal: 1, large: 1.15, xlarge: 1.3 });
 const MIN_LAYOUT_WIDTH = 320;
 const PAGE_SIZES = [12, 24, 36, 48, 60];
+const MENU_MODES = ["full", "icons", "hidden"];
 const DEFAULTS = {
   mode: "dashboard",
   title: "Mealie Atelier",
@@ -611,7 +612,7 @@ class MealieAtelierCard extends HTMLElement {
       );
     if (config.hide_menu !== undefined && typeof config.hide_menu !== "boolean")
       throw Error(`Invalid option hide_menu: '${config.hide_menu}'. Allowed: true, false`);
-    if (config.menu !== undefined && !["full", "icons", "hidden"].includes(config.menu))
+    if (config.menu !== undefined && !MENU_MODES.includes(config.menu))
       throw Error(`Invalid option menu: '${config.menu}'. Allowed: full, icons, hidden`);
     for (const key of ["cooking_timer_speaker", "cooking_auto_read"])
       if (config[key] !== undefined && typeof config[key] !== "boolean")
@@ -1555,9 +1556,13 @@ class MealieAtelierCard extends HTMLElement {
       action ? 6000 : 3800,
     );
   }
-  /** The menu bar style: "menu" wins, the older hide_menu: true still means "hidden". */
+  /**
+   * The menu bar style. A choice made on this device wins. Otherwise an explicit card "menu" other
+   * than "full" wins, and "full" or unset gives "hidden" only when the older hide_menu is true.
+   */
   _menuMode() {
     const { menu, hide_menu } = this._config;
+    if (MENU_MODES.includes(this._local?.menu)) return this._local.menu;
     return menu && menu !== "full" ? menu : hide_menu === true ? "hidden" : "full";
   }
   _menuHidden() {
@@ -3105,9 +3110,13 @@ class MealieAtelierCard extends HTMLElement {
         "print_completed",
         "print_nutrition",
         "language",
+        "menu",
+        "cooking_auto_read",
       ].includes(field)
     )
       return;
+    if (field === "menu" && !MENU_MODES.includes(value)) return;
+    if (field === "cooking_auto_read" && typeof value !== "boolean") return;
     if (field === "accent" && !colorOk(value)) return;
     if (field === "columns") value = Math.max(2, Math.min(4, Number(value) || 3));
     if (field === "display_size" && !Object.hasOwn(DISPLAY_SCALES, value)) return;
@@ -3991,6 +4000,10 @@ class MealieAtelierCard extends HTMLElement {
     }
     if (type === "show-images") {
       this._setDesign("show_images", Boolean(el.checked));
+      return;
+    }
+    if (type === "cooking-auto-read") {
+      this._setDesign("cooking_auto_read", Boolean(el.checked));
       return;
     }
     if (type === "shopping-parse") {

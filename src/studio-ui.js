@@ -1301,6 +1301,8 @@ MealieAtelierCard.prototype.disconnectedCallback = function () {
   _atOriginalDisconnected.call(this);
   if (this._studioPoll) clearInterval(this._studioPoll);
   this._servingsCancelWrite();
+  // Home Assistant takes the panel out of the page while the screen is off: keep a pending reading then.
+  if (document.visibilityState !== "hidden") this._autoReadCancel();
 };
 const STUDIO_READ_STOPPERS = new Set([
   "cook-next",
@@ -1441,7 +1443,10 @@ const spokenTimers = new Set();
 /** Announce a finished timer once, when the opt-in cooking_timer_speaker is on. */
 MealieAtelierCard.prototype._announceTimerOnSpeaker = function (id, label) {
   if (!this._config?.cooking_timer_speaker || spokenTimers.has(String(id))) return;
-  const sent = this._speakOnPlayer(this.t("studioTimerSpoken", { label }));
+  const name = String(label ?? "").trim();
+  const sent = this._speakOnPlayer(
+    name ? this.t("studioTimerSpoken", { label: name }) : this.t("studioTimerSpokenUnnamed"),
+  );
   if (!sent) return;
   spokenTimers.add(String(id));
   sent.catch(() => {}); // Best effort: the browser chime and toast already told the cook.
@@ -1456,19 +1461,39 @@ MealieAtelierCard.prototype._render = function () {
   _atOriginalRender.call(this);
   this._autoReadStep();
 };
-/** Read the current cooking step when it is a new one (opt-in cooking_auto_read). */
+// A step is read only after it has stayed current this long, so quick taps on Next and the two
+// renders of joining a shared session (step 1, then the shared step) speak one step, not several.
+const AUTO_READ_SETTLE_MS = 700;
+/** Whether steps are read aloud on their own: a choice made on this device wins over the card. */
+MealieAtelierCard.prototype._autoReadOn = function () {
+  const local = this._local?.cooking_auto_read;
+  return (typeof local === "boolean" ? local : this._config?.cooking_auto_read) === true;
+};
+MealieAtelierCard.prototype._autoReadCancel = function () {
+  clearTimeout(this._autoReadTimer);
+  this._autoReadTimer = null;
+  this._autoReadKey = null;
+};
+/** Read the current cooking step once it has settled (opt-in cooking_auto_read). */
 MealieAtelierCard.prototype._autoReadStep = function () {
   if (this._modal !== "cook" || !this._detail) {
-    this._autoReadKey = null;
+    this._autoReadCancel();
     return;
   }
   const key = `${this._detail.slug}#${this._cookIndex}`;
   if (key === this._autoReadKey) return;
+  clearTimeout(this._autoReadTimer);
+  this._autoReadTimer = null;
   this._autoReadKey = key;
-  if (!this._config?.cooking_auto_read) return;
-  const step = instructionText(asArray(this._detail.recipeInstructions)[this._cookIndex]);
-  // _speak cancels a reading that is still running, so a quick next never overlaps.
-  if (step) this._speak(step, true);
+  if (!this._autoReadOn()) return;
+  this._autoReadTimer = setTimeout(() => {
+    this._autoReadTimer = null;
+    if (this.isConnected === false || this._modal !== "cook" || !this._detail) return;
+    if (this._autoReadKey !== key) return;
+    const step = instructionText(asArray(this._detail.recipeInstructions)[this._cookIndex]);
+    // _speak cancels a reading that is still running, so a reading never overlaps another.
+    if (step) this._speak(step, true);
+  }, this._autoReadSettleMs ?? AUTO_READ_SETTLE_MS);
 };
 MealieAtelierCard.prototype._handleClick = async function (event) {
   const el = event.target?.closest?.("[data-action]");

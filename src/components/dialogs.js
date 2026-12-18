@@ -550,6 +550,16 @@ export const dialogMethods = {
               `<button class="range-option" data-action="design" data-field="display_size" data-value="${value}" aria-pressed="${this._displaySize() === value ? "true" : "false"}">${esc(this.t(label))}</button>`,
           )
           .join("")}</div></div>
+        <div class="settings-group"><h3>${esc(this.t("editorMenuBar"))}</h3><p class="settings-hint">${esc(this.t("menuBarDeviceHint"))}</p><div class="range">${[
+          ["full", "editorMenuFull"],
+          ["icons", "editorMenuIcons"],
+          ["hidden", "editorMenuHidden"],
+        ]
+          .map(
+            ([value, label]) =>
+              `<button class="range-option" data-action="design" data-field="menu" data-value="${value}" aria-pressed="${this._menuMode() === value ? "true" : "false"}">${esc(this.t(label))}</button>`,
+          )
+          .join("")}</div></div>
         <div class="settings-group"><h3>${esc(this.t("recipeView"))}</h3><p class="settings-hint">${esc(this.t("recipeViewHint"))}</p><div class="range">${[
           ["window", "recipeViewWindow"],
           ["full", "recipeViewFull"],
@@ -600,6 +610,7 @@ export const dialogMethods = {
           )
           .join("")}</div></div>
         <div class="settings-group"><label class="field"><span><input type="checkbox" data-input="show-images" ${d.show_images !== false ? "checked" : ""}> ${esc(this.t("pictures"))}</span></label></div>
+        <div class="settings-group"><label class="field"><span><input type="checkbox" data-input="cooking-auto-read" ${d.cooking_auto_read === true ? "checked" : ""}> ${esc(this.t("editorAutoReadSteps"))}</span></label><p class="settings-hint">${esc(this.t("autoReadDeviceHint"))}</p></div>
         <div class="settings-group"><label class="field"><span><input type="checkbox" data-input="shopping-parse" ${d.shopping_parse !== false ? "checked" : ""}> ${esc(this.t("shoppingParseSetting"))}</span></label></div>
         <div class="settings-group"><h3>${esc(this.t("editorPrintStudio"))}</h3><p class="settings-hint">${this.t("uiSeparateA4LayoutsForRecipesShoppingAndYourWeeklyPlan")}</p><button class="btn" data-action="print-settings">${icon("print", 14)} ${this.t("uiOpenPrintSettings")}</button></div>
         <div class="settings-group support-group"><h3>${this.t("uiEnjoyingTheAtelier")}</h3><p class="settings-hint">${this.t("uiIfItMakesYourKitchenRoutineBetterYouCanOptionallySupportItsDevelopmentOnKoFi")}</p><a class="btn support-link" href="https://ko-fi.com/allesautomatisch" target="_blank" rel="noopener noreferrer">${icon("spark", 14)} ${this.t("uiSayThanksOnKoFi")} <span aria-hidden="true">↗</span></a></div>

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadCards, makeCard } from "./support/card-harness.mjs";
 
-function setup({ config = {}, callApi, callService } = {}) {
+function setup({ config = {}, callApi, callService, storage } = {}) {
   const calls = { api: [], service: [], spoken: [], cancels: 0, audio: [] };
   const synthesis = {
     cancel: () => calls.cancels++,
@@ -22,6 +22,7 @@ function setup({ config = {}, callApi, callService } = {}) {
   const cards = loadCards({
     window: { speechSynthesis: synthesis, location: { origin: "https://ha.local" } },
     globals: {
+      ...(storage ? { localStorage: storage } : {}),
       speechSynthesis: synthesis,
       Audio: FakeAudio,
       SpeechSynthesisUtterance: class {
@@ -82,12 +83,13 @@ test("a numeric volume still sets the quiet volume", async () => {
   ]);
 });
 
-test("setConfig accepts keep and rejects other volume strings and non-boolean flags", () => {
+test("setConfig accepts keep, tolerates other volumes and rejects non-boolean flags", () => {
   const { card } = setup();
   card.setConfig({ type: "custom:mealie-atelier-card", cooking_volume: "keep" });
   assert.equal(card._config.cooking_volume, "keep");
-  assert.throws(() => card.setConfig({ cooking_volume: "loud" }), /cooking_volume/);
-  assert.throws(() => card.setConfig({ cooking_volume: 3 }), /cooking_volume/);
+  // Dashboards from before 0.18.0 may hold any value: it is clamped or falls back, never rejected.
+  card.setConfig({ type: "custom:mealie-atelier-card", cooking_volume: "loud" });
+  card.setConfig({ type: "custom:mealie-atelier-card", cooking_volume: 3 });
   assert.throws(() => card.setConfig({ cooking_timer_speaker: "yes" }), /cooking_timer_speaker/);
   assert.throws(() => card.setConfig({ cooking_auto_read: 1 }), /cooking_auto_read/);
 });
@@ -143,41 +145,130 @@ test("timers are not announced without the opt-in", async () => {
   assert.equal(calls.service.length, 0);
 });
 
-test("auto read speaks each new step once and not on a re-render", async () => {
-  const { card, calls } = setup({ config: { ...speaker, cooking_auto_read: true } });
-  card._detail.recipeInstructions = [{ text: "Mix" }, { text: "Bake" }];
-  card._autoReadStep();
-  card._autoReadStep();
-  card._cookIndex = 1;
-  card._autoReadStep();
-  card._autoReadStep();
-  await settle();
-  assert.deepEqual(
-    plain(calls).map((c) => c[2].message),
-    ["Mix", "Bake"],
-  );
+test("an invalid volume behaves as before 0.18.0: fallback 0.18 and clamp to 1", async () => {
+  for (const [volume, level] of [
+    ["loud", 0.18],
+    [3, 1],
+  ]) {
+    const { card, calls } = setup({ config: { ...speaker, cooking_volume: volume } });
+    await click(card, "studio-ha-quiet");
+    assert.equal(plain(calls)[0][2].volume_level, level);
+  }
 });
 
-test("auto read cancels a reading in progress when the step changes", async () => {
-  const { card, calls } = setup({ config: { cooking_auto_read: true } });
-  card._detail.recipeInstructions = [{ text: "Mix" }, { text: "Bake" }];
+test("an unnamed shared timer is announced without the word undefined", async () => {
+  const { card, calls } = setup({ config: { ...speaker, cooking_timer_speaker: true } });
+  card._timerWatchSince = 0;
+  card._studio = {
+    family: { session: { timers: [{ id: "t-noname", deadline: Date.now() - 5 }] } },
+  };
+  card._tickTimers();
+  await settle();
+  assert.equal(plain(calls)[0][2].message, "Ein Timer ist abgelaufen.");
+});
+
+const settled = () => new Promise((r) => setTimeout(r, 30));
+const spokenMessages = (calls) => plain(calls).map((c) => c[2].message);
+const autoSetup = () => {
+  const made = setup({ config: { ...speaker, cooking_auto_read: true } });
+  made.card._autoReadSettleMs = 5;
+  return made;
+};
+
+test("auto read speaks the first step on opening once it has settled", async () => {
+  const { card, calls } = autoSetup();
   card._autoReadStep();
-  const cancelsBefore = calls.cancels;
-  card._cookIndex = 1;
+  await settled();
+  assert.deepEqual(spokenMessages(calls), ["Mix"]);
+});
+
+test("joining a shared session at step N speaks only step N", async () => {
+  const { card, calls } = autoSetup();
+  card._detail.recipeInstructions = [{ text: "Mix" }, { text: "Bake" }, { text: "Serve" }];
   card._autoReadStep();
-  assert.ok(calls.cancels > cancelsBefore);
-  assert.equal(calls.spoken.at(-1).text, "Bake");
+  card._cookIndex = 2;
+  card._autoReadStep();
+  await settled();
+  assert.deepEqual(spokenMessages(calls), ["Serve"]);
+});
+
+test("three quick Next taps speak only the last step", async () => {
+  const { card, calls } = autoSetup();
+  card._detail.recipeInstructions = [{ text: "a" }, { text: "b" }, { text: "c" }, { text: "d" }];
+  card._autoReadStep();
+  for (const index of [1, 2, 3]) {
+    card._cookIndex = index;
+    card._autoReadStep();
+  }
+  await settled();
+  assert.deepEqual(spokenMessages(calls), ["d"]);
+});
+
+test("a re-render of the same step speaks nothing more", async () => {
+  const { card, calls } = autoSetup();
+  card._autoReadStep();
+  await settled();
+  card._autoReadStep();
+  card._autoReadStep();
+  await settled();
+  assert.deepEqual(spokenMessages(calls), ["Mix"]);
+});
+
+test("closing cook mode before the step settles speaks nothing", async () => {
+  const { card, calls } = autoSetup();
+  card._autoReadStep();
+  card._modal = "";
+  card._autoReadStep();
+  await settled();
+  assert.equal(calls.service.length, 0);
+});
+
+test("disconnecting a visible card cancels the pending reading", async () => {
+  const { card, calls } = autoSetup();
+  card._autoReadStep();
+  card._autoReadCancel();
+  await settled();
+  assert.equal(calls.service.length, 0);
 });
 
 test("auto read stays silent when off and reads again after cook mode reopens", async () => {
   const { card, calls } = setup({ config: speaker });
+  card._autoReadSettleMs = 5;
   card._autoReadStep();
+  await settled();
   assert.equal(calls.service.length, 0);
   card._config.cooking_auto_read = true;
   card._modal = "";
   card._autoReadStep();
   card._modal = "cook";
   card._autoReadStep();
-  await settle();
+  await settled();
   assert.equal(calls.service.length, 1);
+});
+
+test("a device choice overrides the card for auto read and the menu bar, and persists", () => {
+  const stored = {};
+  const storage = {
+    getItem: (k) => stored[k] ?? null,
+    setItem: (k, v) => (stored[k] = v),
+    removeItem: (k) => delete stored[k],
+  };
+  const { card } = setup({ config: { cooking_auto_read: true, hide_menu: true }, storage });
+  assert.equal(card._autoReadOn(), true);
+  assert.equal(card._menuMode(), "hidden");
+  card._setDesign("cooking_auto_read", false);
+  card._setDesign("menu", "full");
+  assert.equal(card._autoReadOn(), false);
+  assert.equal(card._menuMode(), "full");
+  assert.deepEqual(JSON.parse(stored["mealie-atelier:design"]), {
+    cooking_auto_read: false,
+    menu: "full",
+  });
+  card._setDesign("menu", "sideways");
+  card._setDesign("cooking_auto_read", "yes");
+  assert.equal(card._menuMode(), "full");
+  assert.equal(card._autoReadOn(), false);
+  card._local = {};
+  assert.equal(card._autoReadOn(), true);
+  assert.equal(card._menuMode(), "hidden");
 });
