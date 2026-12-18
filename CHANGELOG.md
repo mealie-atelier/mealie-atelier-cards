@@ -4,6 +4,17 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ## [Unreleased]
 
+### Added
+
+- Menu bar: choose Full, Icons only or Hidden, in the card editor or per device in the Design Studio ([#13](https://github.com/mealie-atelier/mealie-atelier-cards/issues/13)).
+- Cooking mode: read each step aloud automatically when you move to it. Turn it on in the card editor or per device in the Design Studio.
+- Kitchen timers can announce the end on the cooking media player, for screens that play no sound themselves.
+- Cooking volume: a new choice "Keep current volume" leaves the media player volume alone.
+
+### Fixed
+
+- Home Assistant: folding a recipe step no longer throws the recipe back to the top ([#13](https://github.com/mealie-atelier/mealie-atelier-cards/issues/13)).
+
 ## [0.18.0] - 2026-12-18
 
 ### Added
