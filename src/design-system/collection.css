@@ -97,3 +97,53 @@
     justify-self: start;
   }
 }
+
+/* Icons-only menu bar: the same rail or top bar in every layout, without labels or identity text.
+   The buttons keep aria-label and title, so the names stay available. */
+@container atelier-card (min-width: 921px) {
+  .atelier.menu-icons .shell:not(.single) {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+}
+.atelier.menu-icons .identity > div:not(.logo),
+.atelier.menu-icons .nav-label,
+.atelier.menu-icons .sidebar-footer {
+  display: none;
+}
+.atelier.menu-icons .identity {
+  justify-content: center;
+  padding-inline: 0;
+}
+.atelier.menu-icons .sidebar {
+  padding-inline: 10px;
+}
+.atelier.menu-icons .sidebar .nav > button {
+  position: relative;
+  justify-content: center;
+  gap: 0;
+  padding: 12px;
+}
+.atelier.menu-icons .sidebar .nav > button span {
+  position: absolute !important;
+  display: block !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip-path: inset(50%);
+  white-space: nowrap !important;
+}
+.atelier.menu-icons .sidebar .nav > button svg {
+  flex-shrink: 0;
+}
+/* Tablet layout and narrow screens lay the menu out as a row: square buttons, logo and nav side by side. */
+.atelier.menu-icons.kiosk .sidebar {
+  justify-content: flex-start;
+}
+.atelier.menu-icons.kiosk .identity {
+  width: auto;
+}
+.atelier.menu-icons.kiosk .nav {
+  width: auto;
+}

@@ -60,20 +60,73 @@ test("the command palette offers Settings only without the menu bar", () => {
   assert.doesNotMatch(open({}), /class="command-item"[^>]*data-action="settings"/);
 });
 
-test("the editor checkbox emits hide_menu", () => {
+function makeEditor(config) {
   const cards = loadCards();
   const editor = new (cards.registry.get("mealie-atelier-card-editor"))();
   Object.defineProperty(editor, "isConnected", { value: true });
   editor._hass = { language: "en" };
   editor._wizardMode = false;
-  let last;
-  editor._emitConfig = () => (last = editor._emittedConfig());
-  editor.setConfig({ type: "custom:mealie-atelier-card" });
-  assert.match(editor.shadowRoot.innerHTML, /data-key="hide_menu"\s*>/);
+  const seen = {};
+  editor._emitConfig = () => (seen.last = editor._emittedConfig());
+  editor.setConfig({ type: "custom:mealie-atelier-card", ...config });
+  return { editor, seen };
+}
+
+test("the editor offers the menu bar as a dropdown and drops hide_menu when it is used", () => {
+  const { editor, seen } = makeEditor({ hide_menu: true });
+  const html = editor.shadowRoot.innerHTML;
+  assert.match(html, /<select id="atelier-menu" data-key="menu">/);
+  assert.doesNotMatch(html, /data-key="hide_menu"/);
+  assert.match(html, /<option value="hidden"\s+selected/);
   editor._handleChange({
-    target: { dataset: { key: "hide_menu" }, checked: true, type: "checkbox" },
+    target: { dataset: { key: "menu" }, value: "icons", type: "select-one" },
   });
-  assert.equal(last.hide_menu, true);
+  assert.equal(seen.last.menu, "icons");
+  assert.equal("hide_menu" in seen.last, false);
+  editor._handleChange({ target: { dataset: { key: "menu" }, value: "full", type: "select-one" } });
+  assert.equal("menu" in seen.last, false);
+  assert.equal("hide_menu" in seen.last, false);
+});
+
+test("menu must be full, icons or hidden", () => {
+  const card = makeCard(loadCards());
+  assert.throws(
+    () => card.setConfig({ type: "custom:mealie-atelier-card", menu: "tiny" }),
+    /Invalid option menu: 'tiny'\. Allowed: full, icons, hidden/,
+  );
+  for (const menu of ["full", "icons", "hidden"])
+    card.setConfig({ type: "custom:mealie-atelier-card", menu });
+});
+
+test("menu hidden renders like the older hide_menu, and menu wins over it", () => {
+  const hidden = render({ menu: "hidden" }).html;
+  assert.doesNotMatch(hidden, /<aside class="sidebar">|class="breadcrumb"/);
+  assert.match(hidden, /class="atelier [^"]*menu-hidden/);
+  assert.match(render({ hide_menu: true, menu: "full" }).html, /menu-hidden/);
+  assert.doesNotMatch(render({ hide_menu: true, menu: "icons" }).html, /menu-hidden/);
+  assert.match(render({ hide_menu: true, menu: "icons" }).html, /menu-icons/);
+});
+
+test("menu icons keeps the nav, names every button and marks the card", () => {
+  const { html } = render({ menu: "icons" });
+  assert.match(html, /class="atelier [^"]*menu-icons/);
+  assert.match(html, /<aside class="sidebar">/);
+  const nav = html.slice(html.indexOf('<nav class="nav"'), html.indexOf("</nav>"));
+  const buttons = nav.match(/<button [^>]*data-action="nav"[^>]*>/g);
+  assert.ok(buttons.length >= 8);
+  for (const b of buttons) assert.match(b, /aria-label="[^"]+" title="[^"]+"/);
+  assert.match(render({ menu: "icons", kiosk_mode: true }).html, /kiosk[^"]*menu-icons/);
+  assert.doesNotMatch(render({ menu: "icons", mode: "today" }).html, /menu-icons/);
+  assert.doesNotMatch(render().html, /menu-icons/);
+});
+
+test("the icons menu has CSS that hides the labels and narrows the rail", () => {
+  const css = readFileSync(new URL("../src/design-system/collection.css", import.meta.url), "utf8");
+  assert.match(css, /\.atelier\.menu-icons \.sidebar \.nav > button span \{[^}]*clip-path/);
+  assert.match(
+    css,
+    /\.atelier\.menu-icons \.shell:not\(\.single\) \{\s*grid-template-columns: 76px/,
+  );
 });
 
 test("the web app keeps the icon row clear of the iOS status bar when the menu is hidden", () => {

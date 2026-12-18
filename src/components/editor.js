@@ -202,7 +202,14 @@ class MealieAtelierEditor extends HTMLElement {
       value === false &&
       this._config.kiosk_mode === true &&
       !this._config.display_size;
-    this._patch(keepSize ? { [key]: value, display_size: "large" } : { [key]: value });
+    // The menu option replaces the older hide_menu checkbox, so saving it drops that key.
+    this._patch(
+      keepSize
+        ? { [key]: value, display_size: "large" }
+        : key === "menu"
+          ? { menu: value, hide_menu: undefined }
+          : { [key]: value },
+    );
     this._emitConfig();
     if (ENTITY_FIELDS[key]) this._syncEntityWarning(key);
     else if (key === "mode" || key === "provider" || key === "theme") this._render();
@@ -429,7 +436,15 @@ class MealieAtelierEditor extends HTMLElement {
       ],
       c.display_size || (c.kiosk_mode === true ? "large" : "normal"),
     )}<p class="hint">${tr("editorDisplaySizeHint")}</p></div>
-    <label class="line"><input type="checkbox" data-key="hide_menu" ${c.hide_menu === true ? "checked" : ""}> ${tr("editorHideMenu")}</label><p class="hint">${tr("editorHideMenuHint")}</p>
+    <div class="group"><label for="atelier-menu">${tr("editorMenuBar")}</label>${choose(
+      "menu",
+      [
+        ["full", tr("editorMenuFull")],
+        ["icons", tr("editorMenuIcons")],
+        ["hidden", tr("editorMenuHidden")],
+      ],
+      c.menu !== "icons" && c.menu !== "hidden" && c.hide_menu === true ? "hidden" : c.menu,
+    )}<p class="hint">${tr("editorMenuBarHint")}</p></div>
     <div class="group"><label for="atelier-recipe_view">${tr("recipeView")}</label>${choose(
       "recipe_view",
       [
