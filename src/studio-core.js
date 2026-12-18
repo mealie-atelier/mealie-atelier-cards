@@ -1131,8 +1131,20 @@ const AtelierStudio = (() => {
         (!tagged("vegetarian", "vegetarisch") && (!rows.length || names.length !== rows.length)))
     )
       return false;
-    if (style === "meat" && !tagged("fleisch", "meat") && !eats(meat)) return false;
-    if (style === "fish" && !tagged("fisch", "fish", "seafood") && !eats(seafood)) return false;
+    // A tag or category names meat when the meat pattern matches it; plant markers ("fleischlos",
+    // "Fleischersatz", "vegan") and look-alikes ("Fleischtomate") do not count.
+    const meatTag = tags.some((tag) => meat.test(tag.replace(lookalike, " ")) && !plant.test(tag));
+    // Condiments made from fish stay in `seafood` so vegetarian and vegan keep excluding them, but
+    // on their own they do not make a fish dish.
+    const seasoning =
+      /worcester\w*|(?:fisch|fish|auster\w*|oyster)\s?(?:sauce|sose|soße|sosse)|(?:garnelen|krabben|shrimp)\s?paste|bonito\w*|dashi/g;
+    const eatsFish = flesh.some((name) => seafood.test(name.replace(seasoning, " ")));
+    if (style === "meat" && !meatTag && !eats(meat)) return false;
+    if (
+      style === "fish" &&
+      (meatTag || eats(meat) || (!tagged("fisch", "fish", "seafood", "meeresfr") && !eatsFish))
+    )
+      return false;
     if (
       profile.kidFriendly === true &&
       has(/\b(chili|chilli|scharf|sriracha|jalapeno|cayenne|hot sauce|habanero)\b/) &&

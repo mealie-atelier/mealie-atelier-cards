@@ -463,14 +463,14 @@ test("Kochinspo sorts single ingredient lines into meat, fish and vegetarian", (
       "Tintenfisch",
       "Räucheraal",
       "Garnelen",
-      "Austernsauce",
       "Wildlachs",
       "cod fillet",
       "crab meat",
-      "Fischsauce",
       "Rotbarsch",
       "Flusskrebse",
     ],
+    // Condiments made from fish are no fish dish alone, yet stay animal products.
+    "": ["Fischsauce", "Austernsauce", "2 EL Austernsauce", "1 EL Garnelenpaste"],
     vegetarian: [
       "1 TL Hirschhornsalz",
       "1 TL Steakpfeffer",
@@ -592,7 +592,8 @@ test("Kochinspo judges the product as written, not the alternative or a dairy la
       "2 Rib-Eye Steaks",
       "500 g Hähnchenschenkel, gewürzt",
     ],
-    fish: ["2 EL Fischsauce (vegan: Sojasauce)", "1 tbsp Worcestershire sauce"],
+    // A condiment alone is no fish dish: neither meat, fish nor vegetarian.
+    "": ["2 EL Fischsauce (vegan: Sojasauce)", "1 tbsp Worcestershire sauce"],
     vegetarian: [
       "50 g Parmesan (vegetarisch)",
       "125 g Mozzarella (vegetarisch)",
@@ -610,6 +611,32 @@ test("Kochinspo judges the product as written, not the alternative or a dairy la
   };
   for (const [want, lines] of Object.entries(expected))
     for (const line of lines) assert.equal(style(line), want, line);
+});
+test("Kochinspo fish style needs a fish dish and never accepts meat", () => {
+  const dish = (slug, ingredients, tags = [], categories = []) => ({
+    ...recipe(slug, ingredients, 30, 2),
+    tags: tags.map((name) => ({ name })),
+    recipeCategory: categories.map((name) => ({ name })),
+  });
+  const styles = (item) =>
+    ["meat", "fish", "vegetarian"]
+      .filter((mealStyle) => Studio.suggest([item], { mealStyle }).length)
+      .join(",");
+  for (const sauce of ["1 EL Worcestersauce", "2 EL Austernsauce", "1 EL Fischsauce"])
+    assert.equal(
+      styles(dish("Rinderfilet", ["800 g Rinderfilet", sauce], [], ["Rindfleisch"])),
+      "meat",
+      sauce,
+    );
+  assert.equal(
+    styles(dish("Rinderfilet", ["800 g Rinderfilet"], ["Fisch"], ["Rindfleisch"])),
+    "meat",
+  );
+  assert.equal(styles(dish("Surf and Turf", ["4 Garnelen", "2 Rumpsteak"])), "meat");
+  assert.equal(styles(dish("Lachs", ["400 g Lachs", "1 EL Worcestersauce"])), "fish");
+  assert.equal(styles(dish("Puttanesca", ["400 g Spaghetti", "6 Sardellen"])), "fish");
+  assert.equal(styles(dish("Linsen", ["200 g Linsen"], ["fleischlos"])), "vegetarian");
+  assert.equal(styles(dish("Fischtopf", ["500 ml Fischfond"], [], ["Fischgerichte"])), "fish");
 });
 test("Kochinspo selects a time choice for every saved limit", () => {
   assert.deepEqual([...Studio.DISCOVER_MINUTES], [20, 35, 50, 80]);
