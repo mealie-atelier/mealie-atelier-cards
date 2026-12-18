@@ -636,6 +636,7 @@ test("Kochinspo fish style needs a fish dish and never accepts meat", () => {
   assert.equal(styles(dish("Lachs", ["400 g Lachs", "1 EL Worcestersauce"])), "fish");
   assert.equal(styles(dish("Puttanesca", ["400 g Spaghetti", "6 Sardellen"])), "fish");
   assert.equal(styles(dish("Linsen", ["200 g Linsen"], ["fleischlos"])), "vegetarian");
+  assert.equal(styles(dish("Lentils", ["200 g lentils"], ["Meat-free"])), "vegetarian");
   assert.equal(styles(dish("Fischtopf", ["500 ml Fischfond"], [], ["Fischgerichte"])), "fish");
 });
 test("Kochinspo selects a time choice for every saved limit", () => {
