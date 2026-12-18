@@ -343,3 +343,51 @@ test("a re-render with a dialog open never scrolls the page behind it", () => {
   card._render();
   assert.deepEqual(scrolled, []);
 });
+
+test("a re-render lets Home Assistant's ha-card lay out before the dialog scroll is restored", () => {
+  // ha-card is a Lit element: its slot renders in a microtask, and until then the dialog inside has no
+  // layout, so scrollTop = n is clamped to 0 (folding a step jumped the dialog to the top).
+  const cards = loadCards();
+  const card = makeCard(cards);
+  card._applyDisplayScale = () => false;
+  card.getBoundingClientRect = () => ({ top: 0 });
+  card._detail = structuredClone(recipe);
+  card._modal = "recipe";
+  card._render();
+  let laidOut = false;
+  const fresh = {
+    performUpdate() {
+      laidOut = true;
+    },
+  };
+  cards.document.createElement = () => ({
+    set innerHTML(value) {
+      cards.document.markup = value;
+    },
+    content: { firstElementChild: fresh },
+  });
+  let scrollTop = 605;
+  const modal = {
+    get scrollTop() {
+      return scrollTop;
+    },
+    set scrollTop(value) {
+      scrollTop = laidOut ? value : 0;
+    },
+    scrollLeft: 0,
+    classList: { contains: () => false },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  const root = card.shadowRoot;
+  const query = root.querySelector;
+  root.querySelector = (selector) =>
+    selector === "ha-card"
+      ? { replaceWith() {} }
+      : selector === ".modal" || selector === ".modal > .modal-content"
+        ? modal
+        : query(selector);
+  card._render();
+  assert.equal(laidOut, true);
+  assert.equal(scrollTop, 605);
+});

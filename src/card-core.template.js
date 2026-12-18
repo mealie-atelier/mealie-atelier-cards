@@ -2006,8 +2006,14 @@ class MealieAtelierCard extends HTMLElement {
       this._patchCookDialog(card, template.content.firstElementChild);
     if (!patched) {
       this._cookPhotoPending = null;
-      if (card) card.replaceWith(template.content.firstElementChild);
-      else this.shadowRoot.appendChild(template.content.firstElementChild);
+      const fresh = template.content.firstElementChild;
+      if (card) card.replaceWith(fresh);
+      else this.shadowRoot.appendChild(fresh);
+      // Home Assistant's ha-card (Lit) renders its slot in a microtask after it joins the page. Until
+      // then the dialog inside has no layout, so a restored scrollTop is clamped to 0 and every
+      // measurement reads zero: folding a step jumped the dialog to the top. Render it now.
+      // shortcut: performUpdate is Lit's protected hook, upgrade if ha-card stops being a Lit element.
+      fresh.performUpdate?.();
     }
     // Never while a dialog is open: its scroller is not the page, and scrollBy would move the page behind it.
     if (topBefore !== null && !this._modal) {
