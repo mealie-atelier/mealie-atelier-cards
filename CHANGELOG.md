@@ -4,6 +4,15 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ## [Unreleased]
 
+### Added
+
+- Recipes: a new Category field narrows the list to one of your Mealie categories. Needs Bridge 0.15 or newer, or the web app.
+
+### Fixed
+
+- Kochinspo: "Fish" no longer suggests recipes with meat, and a spoon of Worcestershire, fish or oyster sauce no longer makes a dish count as fish.
+- Kochinspo: a recipe tagged "fleischlos" or "meat-free" no longer shows up under "Meat".
+
 ## [0.17.0] - 2026-12-17
 
 ### Added

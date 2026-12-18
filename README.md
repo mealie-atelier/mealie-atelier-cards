@@ -201,7 +201,7 @@ hold_action:
 
 ## Features in detail
 
-- **Recipes:** search, a heart for your Mealie favorites (Bridge 0.15 or newer, or the web app), the number of recipes and matches, 12 to 60 recipes per page, and a place badge such as 07 / 32 on each tile across pages. Open a recipe in a window or across the whole screen, and tap a recipe step to mark it done and fold it. An open recipe comes back after the phone locks.
+- **Recipes:** search, a heart for your Mealie favorites and a field for one Mealie category (both Bridge 0.15 or newer, or the web app), a cookbook field, the number of recipes and matches, 12 to 60 recipes per page, and a place badge such as 07 / 32 on each tile across pages. Open a recipe in a window or across the whole screen, and tap a recipe step to mark it done and fold it. An open recipe comes back after the phone locks.
 - **Cooking mode:** one step per screen with swipe and keyboard navigation, step photos, kitchen timers that can notify after the browser closes (Bridge), personal notes and ratings, screen wake lock.
 - **Recipe editor:** structured ingredients with food and unit lookup, a review step with scaled preview, cover and step photo upload, and a version history with restore. Every write is backed up first.
 - **Meal plan:** drag entries to another day or remove them (moving needs Bridge 0.12.8 or newer), choose the start day, number of days and meal types with `week_start`, `week_days` and `entry_types`, and get a week proposal in Discover that respects your saved cookbooks and tells you when nothing fits.
