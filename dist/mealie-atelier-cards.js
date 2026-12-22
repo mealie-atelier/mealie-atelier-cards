@@ -15304,6 +15304,10 @@ ha-card {
     padding-top: calc(var(--ds-page-gutter) + env(safe-area-inset-top, 0px));
   }
 }
+/* A view picked from the footer scrolls to the card's top edge, clear of Home Assistant's fixed header. */
+:host {
+  scroll-margin-top: calc((var(--header-height, 0px) + 8px) / var(--at-zoom, 1));
+}
 /* Neither style has the sidebar credit, so the page footer shows at every width. */
 .atelier.menu-hidden .main > .atelier-credit-footer,
 .atelier.menu-icons .main > .atelier-credit-footer {
@@ -17478,6 +17482,12 @@ class MealieAtelierCard extends HTMLElement {
    * With the menu bar hidden, the footer is the only way to the other views and back to the settings
    * on a touch screen, so it carries both controls.
    */
+  // With the menu bar hidden, quick actions open from the bottom of the card. A view picked there
+  // starts at its heading, not at the scroll position of the footer.
+  _showCardTop() {
+    if (this._menuHidden() && this.getBoundingClientRect().top < 0)
+      this.scrollIntoView({ block: "start", behavior: "instant" });
+  }
   _footerTools() {
     if (!this._menuHidden()) return "";
     const quickLabel = this._quickLabel();
@@ -19014,13 +19024,15 @@ class MealieAtelierCard extends HTMLElement {
     if (action === "book-toggle") return this._bookToggle(v);
     if (action === "book-pick") return this._bookPick(v);
     if (action === "nav" && MODES.includes(v)) {
-      if (this._modal === "command") {
+      const fromQuickActions = this._modal === "command";
+      if (fromQuickActions) {
         clearTimeout(this._commandSearchTimer);
         this._commandSearchSeq++;
       }
       this._view = v;
       this._modal = null;
       this._render();
+      if (fromQuickActions) this._showCardTop();
       return;
     }
     if (action === "command-open") {
@@ -19044,6 +19056,7 @@ class MealieAtelierCard extends HTMLElement {
       clearTimeout(this._commandSearchTimer);
       this._commandSearchSeq++;
       await this._searchRecipes();
+      this._showCardTop();
       return;
     }
     if (action === "refresh") {

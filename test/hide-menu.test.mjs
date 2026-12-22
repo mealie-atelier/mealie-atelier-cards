@@ -210,10 +210,13 @@ test("the web app keeps its content clear of the iOS status bar when the menu is
 
 test("the footer shows in every layout once the menu bar is hidden, with full touch targets", () => {
   const css = readFileSync(new URL("../src/design-system/collection.css", import.meta.url), "utf8");
-  assert.match(
-    css,
-    /\.atelier\.menu-hidden \.main > \.atelier-credit-footer[^{]*\{\s*display: flex/,
-  );
+  for (const style of ["hidden", "icons"])
+    assert.match(
+      css,
+      new RegExp(
+        `\\.atelier\\.menu-${style} \\.main > \\.atelier-credit-footer[^{]*\\{\\s*display: flex`,
+      ),
+    );
   assert.match(css, /\.atelier \.footer-tools \.text-action \{[^}]*min-height: 44px/);
 });
 
@@ -229,4 +232,43 @@ test("on a phone the search launcher is as tall as the toolbar buttons beside it
   const body = css.slice(at, css.indexOf("}", at));
   assert.match(body, /min-height: 44px/);
   assert.match(body, /height: 44px/);
+});
+
+const click = (action, value) => {
+  const el = { dataset: { action, value }, closest: () => el, hasAttribute: () => false };
+  return {
+    target: el,
+    currentTarget: el,
+    composedPath: () => [el],
+    preventDefault() {},
+    stopPropagation() {},
+  };
+};
+
+test("a view picked from the footer's quick actions starts at the top of the card", async () => {
+  for (const [menu, top, expected] of [
+    ["hidden", -900, 1],
+    ["hidden", 40, 0],
+    ["full", -900, 0],
+  ]) {
+    const { card } = render({ menu });
+    let calls = 0;
+    card.scrollIntoView = () => calls++;
+    card.getBoundingClientRect = () => ({ top });
+    card._modal = "command";
+    await card._handleClick(click("nav", "shopping"));
+    assert.equal(card._view, "shopping");
+    assert.equal(calls, expected, `nav, ${menu}, card top at ${top}`);
+    card._searchRecipes = async () => {};
+    card._modal = "command";
+    await card._handleClick(click("command-all-results"));
+    assert.equal(calls, expected * 2, `all results, ${menu}, card top at ${top}`);
+  }
+});
+
+test("a view link inside the page keeps the scroll position", async () => {
+  const { card } = render({ menu: "hidden" });
+  card.scrollIntoView = () => assert.fail("scrolled");
+  card.getBoundingClientRect = () => ({ top: -900 });
+  await card._handleClick(click("nav", "shopping"));
 });

@@ -125,11 +125,7 @@ test("a running timer is still there after a page reload", async () => {
     await sel(page, "timer-start").click();
     await page.getByText("1 aktiv").waitFor();
     await page.reload();
-    await page.locator(".recipe-tile").first().waitFor();
-    await gotoView(page, "Rezepte");
-    await page.locator("h1", { hasText: "Deine Rezeptsammlung" }).waitFor();
-    await page.locator(".recipe-tile", { hasText: "Tomatensuppe" }).click();
-    await sel(page, "cook-start").click();
+    // The cooking dialog itself comes back after a reload, with the timer in it.
     await page.getByText("1 aktiv").waitFor();
     await sel(page, "timer-remove").first().click();
   } finally {

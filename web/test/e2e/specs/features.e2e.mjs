@@ -371,3 +371,37 @@ test("the dashboard opens the command palette by button and by shortcut, finds v
     await context.close();
   }
 });
+
+test("menu bar: icons only drops the words, hidden drops the bar, both survive a reload", async () => {
+  const context = await openContext(state.browser, { viewport: { width: 390, height: 844 } });
+  try {
+    const page = await openApp(context, baseUrl);
+    const choose = async (value) => {
+      await sel(page, "settings").first().click();
+      await page.locator(`[data-field="menu"][data-value="${value}"]`).click();
+      await page.keyboard.press("Escape");
+      await page.locator(".modal").waitFor({ state: "detached" });
+      await page.reload();
+      await page.locator(".view-stage").waitFor();
+      await settle(page);
+    };
+    await choose("icons");
+    assert.equal((await page.locator(".topbar").innerText()).trim(), "");
+    assert.ok((await page.locator(".topbar button").count()) >= 3);
+    await choose("hidden");
+    assert.equal(await page.locator(".topbar, .sidebar").count(), 0);
+    // Everything stays reachable from the foot of the page, and a new view starts at its heading.
+    await page.locator('.footer-tools [data-action="command-open"]').click();
+    await page.locator('.command-item[data-action="nav"][data-value="shopping"]').click();
+    const heading = page.locator("h1", { hasText: "Alles für den Einkauf" });
+    await heading.waitFor();
+    const { y } = await heading.boundingBox();
+    assert.ok(y >= 0 && y < 300, `heading at ${y}`);
+    await choose("full");
+    assert.equal(await page.locator(".topbar").count(), 1);
+    assert.equal(await page.locator(".footer-tools").count(), 0);
+    assert.deepEqual(page.problems, []);
+  } finally {
+    await context.close();
+  }
+});

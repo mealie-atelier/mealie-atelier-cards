@@ -53,6 +53,10 @@
     padding-top: calc(var(--ds-page-gutter) + env(safe-area-inset-top, 0px));
   }
 }
+/* A view picked from the footer scrolls to the card's top edge, clear of Home Assistant's fixed header. */
+:host {
+  scroll-margin-top: calc((var(--header-height, 0px) + 8px) / var(--at-zoom, 1));
+}
 /* Neither style has the sidebar credit, so the page footer shows at every width. */
 .atelier.menu-hidden .main > .atelier-credit-footer,
 .atelier.menu-icons .main > .atelier-credit-footer {
