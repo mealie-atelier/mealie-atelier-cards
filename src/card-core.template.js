@@ -1566,7 +1566,7 @@ class MealieAtelierCard extends HTMLElement {
     return menu && menu !== "full" ? menu : hide_menu === true ? "hidden" : "full";
   }
   _menuHidden() {
-    return this._config.mode === "dashboard" && this._menuMode() === "hidden";
+    return this._menuMode() === "hidden";
   }
   _nav() {
     return `<aside class="sidebar">
@@ -1691,15 +1691,32 @@ class MealieAtelierCard extends HTMLElement {
       return;
     }
   }
-  _topbar() {
-    const touch = this._touchOnly;
-    const quickLabel = touch
+  _quickLabel() {
+    return this._touchOnly
       ? this.t("uiOpenQuickActionsNoShortcut")
       : this.t("uiOpenQuickActions", { shortcut: this._shortcutLabel });
-    // Without the menu bar there is no breadcrumb; the dashboard keeps only the launcher and the gear.
-    const hidden = this._menuMode() === "hidden";
-    const minimal = hidden && this._config.mode === "dashboard";
-    return `<div class="topbar${minimal ? " is-minimal" : ""}">${hidden ? "" : `<div class="breadcrumb">${icon("home", 14)}<span>/</span><strong>${esc(this.t(this._view))}</strong></div>`}<div class="toolbar"><button class="command-launch" data-action="command-open" title="${esc(quickLabel)}" aria-label="${esc(quickLabel)}">${icon("search", 15)}<span class="command-caption">${this.t("uiQuickActions")}</span>${touch ? "" : `<span class="shortcut">${this._shortcutLabel}</span>`}</button>${minimal ? "" : `<button class="icon-btn" title="${esc(this.t("refresh"))}" data-action="refresh" aria-label="${esc(this.t("refresh"))}">${icon("refresh")}</button>`}${this._printable() ? `<button class="icon-btn" title="${this.t("uiPrintPDF")}" data-action="print-${this._view === "shopping" ? "list" : "week"}" aria-label="${this.t("uiPrintPDF")}">${icon("print")}</button>` : ""}<button class="icon-btn" title="${esc(this.t("settings"))}" data-action="settings" aria-label="${esc(this.t("settings"))}">${icon("gear")}</button></div></div>`;
+  }
+  _printAction() {
+    if (!this._printable()) return "";
+    return this._view === "shopping" ? "print-list" : "print-week";
+  }
+  /** Breadcrumb and tools above the page. Icons only drops every word, Hidden drops the whole bar. */
+  _topbar() {
+    const style = this._menuMode();
+    if (style === "hidden") return "";
+    const words = style === "full";
+    const quickLabel = this._quickLabel();
+    const print = this._printAction();
+    return `<div class="topbar">${words ? `<div class="breadcrumb">${icon("home", 14)}<span>/</span><strong>${esc(this.t(this._view))}</strong></div>` : ""}<div class="toolbar"><button class="command-launch" data-action="command-open" title="${esc(quickLabel)}" aria-label="${esc(quickLabel)}">${icon("search", 15)}${words ? `<span class="command-caption">${this.t("uiQuickActions")}</span>${this._touchOnly ? "" : `<span class="shortcut">${this._shortcutLabel}</span>`}` : ""}</button><button class="icon-btn" title="${esc(this.t("refresh"))}" data-action="refresh" aria-label="${esc(this.t("refresh"))}">${icon("refresh")}</button>${print ? `<button class="icon-btn" title="${this.t("uiPrintPDF")}" data-action="${print}" aria-label="${this.t("uiPrintPDF")}">${icon("print")}</button>` : ""}<button class="icon-btn" title="${esc(this.t("settings"))}" data-action="settings" aria-label="${esc(this.t("settings"))}">${icon("gear")}</button></div></div>`;
+  }
+  /**
+   * With the menu bar hidden, the footer is the only way to the other views and back to the settings
+   * on a touch screen, so it carries both controls.
+   */
+  _footerTools() {
+    if (!this._menuHidden()) return "";
+    const quickLabel = this._quickLabel();
+    return `<div class="footer-tools"><button class="text-action" data-action="command-open" title="${esc(quickLabel)}" aria-label="${esc(quickLabel)}">${icon("search", 15)}<span>${esc(this.t("uiQuickActions"))}</span></button><button class="text-action" data-action="settings" aria-label="${esc(this.t("settings"))}">${icon("gear", 15)}<span>${esc(this.t("settings"))}</span></button></div>`;
   }
   _intro(title, sub, eyebrow) {
     return AtelierUI.pageHeader({
@@ -2003,12 +2020,12 @@ class MealieAtelierCard extends HTMLElement {
     // navigation can fill the screen. Home Assistant renders no slot at all.
     const webAppSlot = (name) =>
       this.hasAttribute?.("data-web-app") ? `<slot name="${name}"></slot>` : "";
-    const markup = `<ha-card><div lang="${esc(this._locale)}" class="atelier ${theme} ${d.density === "compact" ? "compact" : "comfortable"} motion-${motion} provider-${this._providerActive === "home_assistant" ? "home-assistant" : "atelier"} ${d.kiosk_mode === true ? "kiosk" : ""} ${this._menuHidden() ? "menu-hidden" : ""} ${this._config.mode === "dashboard" && this._menuMode() === "icons" ? "menu-icons" : ""} ${this._layout === "panel" ? "panel" : ""}" style="--at-accent:${accent};--at-accent-ink:${tint.ink(accentInk(accent))};--at-brand-ink:${tint.ink(accentInk(accent, 0.12))};--at-radius:${rounded};--at-wash:${configuredAccent};${tint.css}"><div class="shell ${this._config.mode === "dashboard" ? "" : "single"}">
+    const markup = `<ha-card><div lang="${esc(this._locale)}" class="atelier ${theme} ${d.density === "compact" ? "compact" : "comfortable"} motion-${motion} provider-${this._providerActive === "home_assistant" ? "home-assistant" : "atelier"} ${d.kiosk_mode === true ? "kiosk" : ""} ${this._menuHidden() ? "menu-hidden" : ""} ${this._menuMode() === "icons" ? "menu-icons" : ""} ${this._layout === "panel" ? "panel" : ""}" style="--at-accent:${accent};--at-accent-ink:${tint.ink(accentInk(accent))};--at-brand-ink:${tint.ink(accentInk(accent, 0.12))};--at-radius:${rounded};--at-wash:${configuredAccent};${tint.css}"><div class="shell ${this._config.mode === "dashboard" ? "" : "single"}">
       ${this._config.mode === "dashboard" && !this._menuHidden() ? this._nav() : ""}<main class="main">${webAppSlot("status")}${this._topbar()}
       ${this._error ? `<div class="notice error is-spaced" role="alert">${icon("bolt", 17)}<span>${esc(this._error)}</span>${this._setupMissing ? `<span class="setup-hint">${esc(this.t("uiSetupMissingHint"))} <a href="/config/integrations">${esc(this.t("uiOpenIntegrations"))}</a></span>` : ""}<button class="btn tiny" data-action="refresh">${esc(this.t(this._setupMissing ? "uiCheckAgain" : "retry"))}</button></div>` : ""}
       ${this._status && this._providerActive !== "home_assistant" && this._noWriteGrant ? `<div class="notice is-spaced" role="status">${icon("leaf", 16)} <strong>${esc(this._noWriteGrantText)}</strong></div>` : this._status && (this._statusEntry || this._providerActive === "home_assistant") && !this._error && !this._setupMissing && !this._permissions.can_write && !this._previewOnly() ? `<div class="notice is-spaced ${this._providerActive === "home_assistant" ? "is-provider-notice" : ""}" role="status">${icon("leaf", 16)} <strong>${esc(this._providerActive === "home_assistant" ? this.t("uiMealieReadOnly") : this.t("readOnly"))}</strong>${this._providerActive === "home_assistant" ? `<span class="provider-copy">${esc(this.t("uiRecipesCookingPhotosAndEditsNeedAtelierBridge"))}</span>` : ` ${esc(this.t("readOnlyHint"))}`}</div>` : ""}
       <div class="view-stage ds-page ${viewChanged ? "is-entering" : themeChanged ? "is-theme-entering" : ""}" data-view="${esc(this._view)}" role="region" aria-label="${esc(this.t(this._view))}">${this._setupMissing ? "" : this._body()}</div>
-      <footer class="atelier-credit-footer">${AtelierUI.attribution({ lead: this.t("creditMadeWith"), by: this.t("creditBy") })}<span class="atelier-version">Mealie Atelier ${VERSION}</span></footer>${webAppSlot("foot")}</main></div>${displayedModal}${this._toast ? `<div class="toast${this._toastKind === "error" ? " toast-error" : ""}" role="${this._toastKind === "error" ? "alert" : "status"}" aria-live="${this._toastKind === "error" ? "assertive" : "polite"}">${icon(this._toastKind === "error" ? "bolt" : "check", 15)} ${esc(this._toast)}${this._toastAction ? ` <button class="toast-action" data-action="toast-action">${esc(this._toastAction.label)}</button>` : ""}</div>` : ""}</div></ha-card>`;
+      <footer class="atelier-credit-footer">${this._footerTools()}${AtelierUI.attribution({ lead: this.t("creditMadeWith"), by: this.t("creditBy") })}<span class="atelier-version">Mealie Atelier ${VERSION}</span></footer>${webAppSlot("foot")}</main></div>${displayedModal}${this._toast ? `<div class="toast${this._toastKind === "error" ? " toast-error" : ""}" role="${this._toastKind === "error" ? "alert" : "status"}" aria-live="${this._toastKind === "error" ? "assertive" : "polite"}">${icon(this._toastKind === "error" ? "bolt" : "check", 15)} ${esc(this._toast)}${this._toastAction ? ` <button class="toast-action" data-action="toast-action">${esc(this._toastAction.label)}</button>` : ""}</div>` : ""}</div></ha-card>`;
     const card = this.shadowRoot.querySelector("ha-card");
     const template = document.createElement("template");
     template.innerHTML = markup;

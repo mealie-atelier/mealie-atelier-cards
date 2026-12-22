@@ -4,6 +4,11 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ## [Unreleased]
 
+### Fixed
+
+- Menu bar "Hidden" now removes the whole bar in every view, so the page starts at the top edge. Quick actions and the Design Studio move to the bottom of the card ([#14](https://github.com/mealie-atelier/mealie-atelier-cards/issues/14)).
+- Menu bar "Icons only" now works in single views such as Recipes or Shopping and leaves no text in the bar ([#14](https://github.com/mealie-atelier/mealie-atelier-cards/issues/14)).
+
 ## [0.19.0] - 2026-12-18
 
 ### Added

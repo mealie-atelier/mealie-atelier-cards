@@ -18,15 +18,67 @@ test("default keeps the sidebar and the breadcrumb", () => {
   assert.doesNotMatch(html, /menu-hidden|is-minimal/);
 });
 
-test("hide_menu drops the nav and breadcrumb but keeps launcher and gear", () => {
-  const { html } = render({ hide_menu: true });
-  assert.doesNotMatch(html, /<aside class="sidebar">|<nav class="nav"/);
-  assert.doesNotMatch(html, /class="breadcrumb"/);
-  assert.match(html, /class="atelier [^"]*menu-hidden/);
-  assert.match(html, /class="topbar is-minimal"/);
-  assert.match(html, /data-action="command-open"/);
-  assert.match(html, /data-action="settings"/);
-});
+const VIEWS = [
+  "dashboard",
+  "today",
+  "discover",
+  "recipes",
+  "mealplan",
+  "pantry",
+  "shopping",
+  "family",
+  "cookbook",
+  "manage",
+];
+const footer = (html) =>
+  html.slice(html.indexOf('<footer class="atelier-credit-footer">'), html.indexOf("</footer>"));
+const topbar = (html) => {
+  const at = html.indexOf('<div class="topbar');
+  return at < 0 ? "" : html.slice(at, html.indexOf('<div class="view-stage'));
+};
+const words = (html) =>
+  html
+    .replace(/<svg[\s\S]*?<\/svg>/g, "")
+    .replace(/<[^>]*>/g, " ")
+    .trim();
+
+for (const mode of VIEWS) {
+  test(`hidden removes the whole menu bar in the ${mode} view and moves its controls to the footer`, () => {
+    for (const config of [{ menu: "hidden" }, { hide_menu: true }]) {
+      const { html } = render({ mode, ...config });
+      assert.match(html, /class="atelier [^"]*menu-hidden/);
+      assert.doesNotMatch(html, /<aside class="sidebar">|<nav class="nav"/);
+      assert.equal(topbar(html), "");
+      assert.doesNotMatch(
+        html,
+        /class="breadcrumb"|class="toolbar"><button class="command-launch"/,
+      );
+      const foot = footer(html);
+      for (const action of ["command-open", "settings"])
+        assert.match(
+          foot,
+          new RegExp(`<button [^>]*data-action="${action}"[^>]*aria-label="[^"]+"`),
+        );
+    }
+  });
+
+  test(`icons only leaves no word in the top bar of the ${mode} view`, () => {
+    const full = topbar(render({ mode }).html);
+    const { html } = render({ mode, menu: "icons" });
+    const bar = topbar(html);
+    assert.match(html, /class="atelier [^"]*menu-icons/);
+    assert.notEqual(words(full), "");
+    assert.equal(words(bar), "");
+    const actions = (part) => [...part.matchAll(/data-action="([^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(actions(bar), actions(full));
+    for (const b of bar.match(/<button [^>]*>/g)) assert.match(b, /aria-label="[^"]+"/);
+  });
+
+  test(`full and icons keep the footer of the ${mode} view free of controls`, () => {
+    for (const menu of ["full", "icons"])
+      assert.doesNotMatch(footer(render({ mode, menu }).html), /<button/);
+  });
+}
 
 test("hide_menu must be a boolean", () => {
   const card = makeCard(loadCards());
@@ -36,12 +88,17 @@ test("hide_menu must be a boolean", () => {
   );
 });
 
-test("a single view only loses its breadcrumb", () => {
-  const { html } = render({ mode: "today", hide_menu: true });
-  assert.doesNotMatch(html, /class="breadcrumb"/);
-  assert.doesNotMatch(html, /menu-hidden|is-minimal/);
-  assert.match(html, /data-action="refresh"/);
-  assert.match(html, /data-action="settings"/);
+test("a choice on this device wins over the card in a single view too", () => {
+  const cards = loadCards();
+  const card = makeCard(cards);
+  card.setConfig({ type: "custom:mealie-atelier-card", mode: "recipes", menu: "hidden" });
+  card._local.menu = "full";
+  card._render();
+  assert.match(topbar(cards.document.markup), /class="breadcrumb"/);
+  card._local.menu = "hidden";
+  card._config.menu = "full";
+  card._render();
+  assert.equal(topbar(cards.document.markup), "");
 });
 
 test("kiosk mode and hide_menu work together", () => {
@@ -50,14 +107,29 @@ test("kiosk mode and hide_menu work together", () => {
   assert.doesNotMatch(html, /<aside class="sidebar">/);
 });
 
-test("the command palette offers Settings only without the menu bar", () => {
+test("the command palette takes over Settings and Print only without the menu bar", () => {
   const open = (config) => {
     const { card } = render(config);
     card._modal = "command";
     return card._modalHtml();
   };
-  assert.match(open({ hide_menu: true }), /class="command-item"[^>]*data-action="settings"/);
+  for (const mode of VIEWS)
+    assert.match(
+      open({ mode, hide_menu: true }),
+      /class="command-item"[^>]*data-action="settings"/,
+      mode,
+    );
   assert.doesNotMatch(open({}), /class="command-item"[^>]*data-action="settings"/);
+  assert.doesNotMatch(open({ hide_menu: true }), /data-action="print-/);
+  const printable = (config) => {
+    const { card } = render(config);
+    card._printable = () => true;
+    card._modal = "command";
+    return card._modalHtml();
+  };
+  assert.match(printable({ mode: "shopping", menu: "hidden" }), /data-action="print-list"/);
+  assert.match(printable({ mode: "mealplan", menu: "hidden" }), /data-action="print-week"/);
+  assert.doesNotMatch(printable({ mode: "shopping" }), /data-action="print-/);
 });
 
 function makeEditor(config) {
@@ -116,7 +188,6 @@ test("menu icons keeps the nav, names every button and marks the card", () => {
   assert.ok(buttons.length >= 8);
   for (const b of buttons) assert.match(b, /aria-label="[^"]+" title="[^"]+"/);
   assert.match(render({ menu: "icons", kiosk_mode: true }).html, /kiosk[^"]*menu-icons/);
-  assert.doesNotMatch(render({ menu: "icons", mode: "today" }).html, /menu-icons/);
   assert.doesNotMatch(render().html, /menu-icons/);
 });
 
@@ -129,12 +200,21 @@ test("the icons menu has CSS that hides the labels and narrows the rail", () => 
   );
 });
 
-test("the web app keeps the icon row clear of the iOS status bar when the menu is hidden", () => {
+test("the web app keeps its content clear of the iOS status bar when the menu is hidden", () => {
   const css = readFileSync(new URL("../dist/mealie-atelier-cards.js", import.meta.url), "utf8");
   assert.match(
     css,
-    /@container atelier-card \(max-width: 920px\) \{\s*:host\(\[data-web-app\]\) \.atelier\.menu-hidden \.topbar\.is-minimal \{\s*margin-top: env\(safe-area-inset-top, 0px\);/,
+    /@container atelier-card \(max-width: 920px\) \{\s*:host\(\[data-web-app\]\) \.atelier\.menu-hidden \.main \{\s*padding-top: calc\(var\(--ds-page-gutter\) \+ env\(safe-area-inset-top, 0px\)\);/,
   );
+});
+
+test("the footer shows in every layout once the menu bar is hidden, with full touch targets", () => {
+  const css = readFileSync(new URL("../src/design-system/collection.css", import.meta.url), "utf8");
+  assert.match(
+    css,
+    /\.atelier\.menu-hidden \.main > \.atelier-credit-footer[^{]*\{\s*display: flex/,
+  );
+  assert.match(css, /\.atelier \.footer-tools \.text-action \{[^}]*min-height: 44px/);
 });
 
 test("on a phone the search launcher is as tall as the toolbar buttons beside it", () => {

@@ -42,20 +42,47 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Hidden menu bar: no sidebar column, and the topbar shrinks to a right-aligned icon row. */
+/* Hidden menu bar: no sidebar column and no top bar. The footer carries quick actions and settings. */
 .atelier.menu-hidden .shell {
   grid-template-columns: minmax(0, 1fr);
 }
-.atelier .topbar.is-minimal {
+/* The web app runs under the iOS status bar (viewport-fit=cover); without the rail, which carried
+   the safe-area inset on narrow screens, the content column takes it. Wide screens pad .main already. */
+@container atelier-card (max-width: 920px) {
+  :host([data-web-app]) .atelier.menu-hidden .main {
+    padding-top: calc(var(--ds-page-gutter) + env(safe-area-inset-top, 0px));
+  }
+}
+/* Neither style has the sidebar credit, so the page footer shows at every width. */
+.atelier.menu-hidden .main > .atelier-credit-footer,
+.atelier.menu-icons .main > .atelier-credit-footer {
+  display: flex;
+}
+.atelier .footer-tools {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: var(--ds-space-6);
+}
+.atelier .footer-tools .text-action {
+  min-height: 44px;
+}
+/* Icons only: the tools keep a flat row of their own, without the breadcrumb's rule and spacing. */
+.atelier.menu-icons .topbar {
   justify-content: flex-end;
   min-height: 0;
-  padding-block: 0;
+  padding-bottom: 0;
+  margin-bottom: var(--ds-space-3);
+  border-bottom: 0;
 }
-/* The web app runs under the iOS status bar (viewport-fit=cover); without the rail, which carried
-   the safe-area inset on narrow screens, the icon row takes it. Wide screens pad .main already. */
-@container atelier-card (max-width: 920px) {
-  :host([data-web-app]) .atelier.menu-hidden .topbar.is-minimal {
-    margin-top: env(safe-area-inset-top, 0px);
+/* Below this width the launcher is a square already, sized with the buttons beside it. */
+@container atelier-card (min-width: 1081px) {
+  .atelier.menu-icons .topbar button.command-launch {
+    width: 48px;
+    min-width: 48px;
+    padding: 0;
+    justify-content: center;
   }
 }
 /* Cookbook and category wrap as one group; each field keeps a readable width. */
@@ -104,6 +131,9 @@
   .atelier.menu-icons .shell:not(.single) {
     grid-template-columns: 76px minmax(0, 1fr);
   }
+  .atelier.menu-icons .sidebar {
+    padding-inline: 10px;
+  }
 }
 .atelier.menu-icons .identity > div:not(.logo),
 .atelier.menu-icons .nav-label,
@@ -113,9 +143,6 @@
 .atelier.menu-icons .identity {
   justify-content: center;
   padding-inline: 0;
-}
-.atelier.menu-icons .sidebar {
-  padding-inline: 10px;
 }
 .atelier.menu-icons .sidebar .nav > button {
   position: relative;
