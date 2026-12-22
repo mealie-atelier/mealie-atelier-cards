@@ -4,6 +4,12 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-22
+
+### Fixed
+
+- iPhone and iPad: swiping up on a meal in the week plan scrolls the page again instead of getting stuck.
+
 ## [0.19.1] - 2026-12-22
 
 ### Fixed
@@ -484,7 +490,8 @@ First release prepared for the Home Assistant Marketplace (HA 2026.11), with HAC
 
 - Standalone app: behind a reverse proxy, one attacker no longer locks out every user; set `ATELIER_TRUSTED_PROXIES` to enable this.
 
-[Unreleased]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.19.1...HEAD
+[Unreleased]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.19.2...HEAD
+[0.19.2]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.19.1...v0.19.2
 [0.19.1]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.17.0...v0.18.0

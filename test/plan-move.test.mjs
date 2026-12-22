@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadCards, makeCard } from "./support/card-harness.mjs";
@@ -524,4 +525,17 @@ test("the day an entry came from is no drop target", () => {
   };
   planDragMethods._planDragHover.call(ctx);
   assert.equal(ctx._drag.target, null);
+});
+
+test("the week grid scrolls sideways only, so iOS lets a vertical swipe on a meal move the page", () => {
+  const dir = new URL("../src/design-system/", import.meta.url);
+  const css = readdirSync(dir)
+    .filter((f) => f.endsWith(".css"))
+    .map((f) => readFileSync(new URL(f, dir), "utf8"))
+    .join("\n");
+  assert.match(css, /\.atelier \.week-grid \{[^}]*overflow: auto hidden/);
+  assert.doesNotMatch(
+    css,
+    /\.week-grid \{[^}]*(overflow-y: (auto|scroll|visible)|overflow: (?!auto hidden))/,
+  );
 });

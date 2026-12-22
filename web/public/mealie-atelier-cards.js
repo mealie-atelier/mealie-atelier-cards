@@ -1,5 +1,5 @@
 /* Mealie Atelier: zero-dependency web components for Home Assistant (version in VERSION). */
-const VERSION = "0.19.1";
+const VERSION = "0.19.2";
 const MODES = [
   "dashboard",
   "today",
@@ -1032,7 +1032,8 @@ ha-card {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
-  overflow: auto;
+  /* Sideways only. With overflow-y left at auto, iOS Safari swallows a vertical swipe that starts on a meal. */
+  overflow: auto hidden;
 }
 .atelier .day {
   background: var(--at-panel);
