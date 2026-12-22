@@ -4,9 +4,11 @@ All notable changes to Mealie Atelier Cards, the standalone web app and the demo
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-22
+
 ### Fixed
 
-- Menu bar "Hidden" now removes the whole bar in every view, so the page starts at the top edge. Quick actions and the Design Studio move to the bottom of the card ([#14](https://github.com/mealie-atelier/mealie-atelier-cards/issues/14)).
+- Menu bar "Hidden" now removes the whole bar in every view. Quick actions and the Design Studio move to the bottom of the card ([#14](https://github.com/mealie-atelier/mealie-atelier-cards/issues/14)).
 - Menu bar "Icons only" now works in single views such as Recipes or Shopping and leaves no text in the bar ([#14](https://github.com/mealie-atelier/mealie-atelier-cards/issues/14)).
 
 ## [0.19.0] - 2026-12-18
@@ -482,7 +484,8 @@ First release prepared for the Home Assistant Marketplace (HA 2026.11), with HAC
 
 - Standalone app: behind a reverse proxy, one attacker no longer locks out every user; set `ATELIER_TRUSTED_PROXIES` to enable this.
 
-[Unreleased]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.19.1...HEAD
+[0.19.1]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/mealie-atelier/mealie-atelier-cards/compare/v0.16.0...v0.17.0
